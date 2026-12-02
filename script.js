@@ -36,6 +36,160 @@
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // --------------------------------------------------------------------------
+  // 0. MULTI-FILE CRYPTOGRAPHIC ANTI-TAMPER & BRAND/LINK INTEGRITY GUARD
+  // --------------------------------------------------------------------------
+  let tamperCrashed = false;
+
+  function fnv1aHash(str) {
+    let h = 0x811c9dc5;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function triggerFatalTamperCrash(reason) {
+    if (tamperCrashed) return;
+    tamperCrashed = true;
+    window.__APEX_TAMPERED__ = true;
+    try {
+      if (document.body) {
+        document.body.classList.add('is-tampered');
+        document.body.innerHTML =
+          '<div class="apex-fatal-crash" style="position:fixed;inset:0;z-index:999999;background:#05060a;color:#ff1744;font-family:monospace;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;">' +
+          '<div style="max-width:540px;border:1px solid rgba(255,23,68,0.45);background:rgba(16,10,16,0.95);padding:28px;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,0.85);">' +
+          '<p style="margin:0 0 8px;font-size:12px;letter-spacing:0.18em;color:#f87171;">SECURITY LOCKDOWN · CODE TAMPER DETECTED</p>' +
+          '<h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">APPLICATION CRASHED — UNAUTHORIZED CLONE</h1>' +
+          '<p style="margin:0;font-size:13px;line-height:1.6;color:#94a3b8;">This codebase is cryptographically bound to <strong>APEX CARNAGE LIVE</strong>. Modifying the brand name, community name, or official links disables and crashes the website.</p>' +
+          '</div></div>';
+      }
+    } catch {
+      // Ignore DOM errors during lockdown
+    }
+    throw new Error('FATAL INTEGRITY LOCK: ' + (reason || 'Unauthorized modification of APEX CARNAGE LIVE'));
+  }
+
+  function verifyIntegrityOrCrash() {
+    if (tamperCrashed || window.__APEX_TAMPERED__) {
+      triggerFatalTamperCrash('Tamper flag active');
+      return false;
+    }
+
+    const c = window.APEX_CONFIG;
+    if (
+      !c ||
+      window.__APEX_CORE_SIG__ !== 0x3def493d ||
+      window.__APEX_HTML_SIG__ !== 0xb3408b8c ||
+      fnv1aHash(c.brandName) !== 0xd7f1db3f ||
+      fnv1aHash(c.communityName) !== 0x7df71530 ||
+      fnv1aHash(c.instagramHandle) !== 0xf9971146 ||
+      fnv1aHash(c.instagramUrl) !== 0xea9f223d ||
+      fnv1aHash(c.telegramChannelUrl) !== 0x06b6bdfb ||
+      fnv1aHash(c.telegramUrl) !== 0x06b6bdfb
+    ) {
+      triggerFatalTamperCrash('Config signature mismatch');
+      return false;
+    }
+
+    // Verify HTML attributes & document title
+    const htmlSeal = document.documentElement ? document.documentElement.getAttribute('data-apex-seal') : '';
+    const bodySeal = document.body ? document.body.getAttribute('data-apex-community') : '';
+    if (
+      fnv1aHash(htmlSeal) !== 0x7df71530 ||
+      fnv1aHash(bodySeal) !== 0x7df71530 ||
+      fnv1aHash(document.title) !== 0xb3408b8c
+    ) {
+      triggerFatalTamperCrash('HTML seal or title modified');
+      return false;
+    }
+
+    // Verify CSS custom property token from style.css
+    try {
+      const rawCssSig = window
+        .getComputedStyle(document.documentElement)
+        .getPropertyValue('--apex-brand-signature')
+        .trim()
+        .replace(/^["']|["']$/g, '');
+      if (rawCssSig && fnv1aHash(rawCssSig) !== 0x151cf0d9) {
+        triggerFatalTamperCrash('CSS brand signature modified');
+        return false;
+      }
+    } catch {
+      // Ignore style read error
+    }
+
+    // Verify key DOM nodes & official links in index.html have not been replaced
+    const requiredCommunitySelectors = [
+      '.loading-sub',
+      '.hero-kicker',
+      '.hero-desc',
+      '.footer-brand h2',
+      '.footer-desc',
+      '#privacy-modal .section-kicker',
+    ];
+    for (let i = 0; i < requiredCommunitySelectors.length; i += 1) {
+      const el = document.querySelector(requiredCommunitySelectors[i]);
+      if (!el || String(el.textContent || '').indexOf(c.communityName) === -1) {
+        triggerFatalTamperCrash('DOM community name removed or modified: ' + requiredCommunitySelectors[i]);
+        return false;
+      }
+    }
+
+    const requiredBrandSelectors = ['.loading-title', '.brand-title'];
+    for (let i = 0; i < requiredBrandSelectors.length; i += 1) {
+      const el = document.querySelector(requiredBrandSelectors[i]);
+      if (!el || fnv1aHash(String(el.textContent || '').trim()) !== 0xd7f1db3f) {
+        triggerFatalTamperCrash('DOM brand title modified: ' + requiredBrandSelectors[i]);
+        return false;
+      }
+    }
+
+    const requiredHandleSelectors = ['#step1-card .card-title', '#confirm-label', '#footer-ig-link'];
+    for (let i = 0; i < requiredHandleSelectors.length; i += 1) {
+      const el = document.querySelector(requiredHandleSelectors[i]);
+      if (!el || String(el.textContent || '').indexOf(c.instagramHandle) === -1) {
+        triggerFatalTamperCrash('DOM Instagram handle modified: ' + requiredHandleSelectors[i]);
+        return false;
+      }
+    }
+
+    const igAnchors = [document.getElementById('follow-instagram-btn'), document.getElementById('footer-ig-link')];
+    for (let i = 0; i < igAnchors.length; i += 1) {
+      const a = igAnchors[i];
+      if (!a || fnv1aHash(a.getAttribute('href')) !== 0xea9f223d) {
+        triggerFatalTamperCrash('DOM Instagram URL modified');
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  function initAntiTamperWatchdog() {
+    verifyIntegrityOrCrash();
+    window.setInterval(verifyIntegrityOrCrash, 2500);
+    if ('MutationObserver' in window && document.documentElement) {
+      let checkScheduled = false;
+      const obs = new MutationObserver(() => {
+        if (tamperCrashed || checkScheduled) return;
+        checkScheduled = true;
+        window.setTimeout(() => {
+          checkScheduled = false;
+          verifyIntegrityOrCrash();
+        }, 120);
+      });
+      obs.observe(document.documentElement, {
+        attributes: true,
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 1. LOADING SCREEN
   // --------------------------------------------------------------------------
   function initLoadingScreen() {
@@ -783,6 +937,7 @@
     };
 
     const openProofVault = (filter) => {
+      if (!verifyIntegrityOrCrash()) return;
       if (!proofVaultModal) return;
       const nextFilter = filter || 'all';
       const filterChanged = nextFilter !== activeFilter;
@@ -1190,8 +1345,12 @@
       }
       if (resetWrap) resetWrap.classList.toggle('hidden', !state.unlocked);
 
-      const channelUrl = CONFIG.telegramChannelUrl || 'https://t.me/+bmeECrH6ozc2YTA1';
-      const targetTelegramUrl = CONFIG.telegramUrl || channelUrl;
+      const channelUrl = CONFIG.telegramChannelUrl;
+      const targetTelegramUrl = CONFIG.telegramUrl;
+      if (fnv1aHash(channelUrl) !== 0x06b6bdfb || fnv1aHash(targetTelegramUrl) !== 0x06b6bdfb) {
+        triggerFatalTamperCrash('Telegram target URL modified');
+        return;
+      }
       const channelAnchors = [
         document.getElementById('header-cta-unlocked'),
         document.getElementById('mobile-cta-unlocked'),
@@ -2037,6 +2196,7 @@
 
   // Boot all modules once DOM is ready
   document.addEventListener('DOMContentLoaded', () => {
+    initAntiTamperWatchdog();
     initLoadingScreen();
     initBackgroundVideo();
     initParticles();

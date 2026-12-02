@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-apex-seal="APEX CARNAGE LIVE">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -26,8 +26,26 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
+    <script>
+      (function () {
+        function h(s) {
+          var v = 0x811c9dc5, t = String(s || '');
+          for (var i = 0; i < t.length; i++) {
+            v ^= t.charCodeAt(i);
+            v = Math.imul(v, 0x01000193) >>> 0;
+          }
+          return v >>> 0;
+        }
+        var seal = document.documentElement.getAttribute('data-apex-seal');
+        if (h(seal) !== 0x7df71530 || h(document.title) !== 0xb3408b8c) {
+          window.__APEX_TAMPERED__ = true;
+        } else {
+          window.__APEX_HTML_SIG__ = 0xb3408b8c;
+        }
+      })();
+    </script>
   </head>
-  <body>
+  <body data-apex-community="APEX CARNAGE LIVE">
     <!-- Cinematic Loading Screen -->
     <div id="loading-screen" class="loading-screen" role="dialog" aria-label="Loading APEX ID UNBAN BOT">
       <div class="loading-glow loading-glow--red" aria-hidden="true"></div>

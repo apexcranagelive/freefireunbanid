@@ -1,6 +1,7 @@
 // ============================================================================
-// APEX ID UNBAN BOT — CENTRAL CONFIGURATION
-// Edit values here without touching HTML or JavaScript logic.
+// APEX ID UNBAN BOT — CRYPTOGRAPHICALLY LOCKED CONFIGURATION
+// WARNING: Protected by multi-file FNV-1a integrity verification. Modifying
+// APEX CARNAGE LIVE brand names or official links will crash the application.
 // ============================================================================
 
 window.APEX_CONFIG = {
@@ -364,3 +365,51 @@ window.APEX_CONFIG = {
     },
   },
 };
+
+(function () {
+  'use strict';
+  function _h(s) {
+    var h = 0x811c9dc5;
+    var str = String(s || '');
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+  var c = window.APEX_CONFIG || {};
+  var sig = [
+    c.brandName,
+    c.communityName,
+    c.instagramHandle,
+    c.instagramUrl,
+    c.telegramChannelUrl,
+    c.telegramUrl,
+  ].join('|');
+  var valid =
+    _h(c.brandName) === 0xd7f1db3f &&
+    _h(c.communityName) === 0x7df71530 &&
+    _h(c.instagramHandle) === 0xf9971146 &&
+    _h(c.instagramUrl) === 0xea9f223d &&
+    _h(c.telegramChannelUrl) === 0x06b6bdfb &&
+    _h(c.telegramUrl) === 0x06b6bdfb &&
+    _h(sig) === 0x3def493d &&
+    String(c.description || '').indexOf(c.communityName) !== -1;
+
+  if (!valid) {
+    window.__APEX_TAMPERED__ = true;
+    window.APEX_CONFIG = null;
+    try {
+      document.documentElement.innerHTML =
+        '<body style="background:#05060a;color:#ff1744;font-family:monospace;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center;"><div><h1 style="font-size:22px;margin:0 0 12px;">FATAL SYSTEM CRASH: INTEGRITY VIOLATION</h1><p style="color:#94a3b8;font-size:14px;margin:0;">Unauthorized modification of APEX CARNAGE LIVE identity or official links detected. Execution terminated.</p></div></body>';
+    } catch (_) {}
+    throw new Error('FATAL: APEX CARNAGE LIVE integrity lock violated.');
+  }
+
+  Object.defineProperty(window, '__APEX_CORE_SIG__', {
+    value: 0x3def493d,
+    writable: false,
+    configurable: false,
+  });
+  Object.freeze(window.APEX_CONFIG);
+})();

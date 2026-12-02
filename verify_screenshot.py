@@ -8,17 +8,35 @@ before unlocking the next step and the Telegram link:
   https://t.me/+bmeECrH6ozc2YTA1
 """
 
+import hashlib
 import re
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
 
+COMMUNITY_NAME = "APEX CARNAGE LIVE"
+INSTAGRAM_HANDLE = "@apex.carnage.live"
+INSTAGRAM_URL = "https://www.instagram.com/apex.carnage.live/"
 TELEGRAM_UNLOCK_URL = "https://t.me/+bmeECrH6ozc2YTA1"
+_LOCK_SHA256 = "1c6f0659e8b679b2c2364279defafb62309bfad86a3851e7eecac38481b43d18"
+
+
+def _enforce_integrity_lock() -> None:
+    payload = "|".join([COMMUNITY_NAME, INSTAGRAM_HANDLE, INSTAGRAM_URL, TELEGRAM_UNLOCK_URL])
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    if digest != _LOCK_SHA256 or COMMUNITY_NAME != "APEX CARNAGE LIVE":
+        raise SystemExit(
+            "FATAL SYSTEM CRASH: Unauthorized modification of APEX CARNAGE LIVE name or links detected."
+        )
+
+
+_enforce_integrity_lock()
 
 
 def evaluate_follow_screenshot_text(raw_text: str) -> dict:
     """Verify whether OCR text contains 'apex carnage live' and 'following'."""
+    _enforce_integrity_lock()
     text = (raw_text or "").lower()
     norm = re.sub(r"[^a-z0-9]+", " ", text).strip()
     compact = re.sub(r"[^a-z0-9]", "", text)

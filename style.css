@@ -31,6 +31,13 @@
   --radius-xl: 16px;
   --radius-2xl: 20px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --apex-brand-signature: "APEX CARNAGE LIVE :: @apex.carnage.live :: https://t.me/+bmeECrH6ozc2YTA1";
+}
+
+html:not([data-apex-seal="APEX CARNAGE LIVE"]) body > *,
+body:not([data-apex-community="APEX CARNAGE LIVE"]) > *,
+body.is-tampered > *:not(.apex-fatal-crash) {
+  display: none !important;
 }
 
 *,

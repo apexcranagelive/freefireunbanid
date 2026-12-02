@@ -23,6 +23,26 @@ export const SITE_CONFIG = {
   footerSubtitle: 'Gaming Technology | Community | Educational Purposes',
 } as const;
 
+(function verifySiteConfigIntegrity() {
+  const fnv1a = (s: string): number => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  };
+  if (
+    fnv1a(SITE_CONFIG.brandName) !== 0xd7f1db3f ||
+    fnv1a(SITE_CONFIG.communityName) !== 0x7df71530 ||
+    fnv1a(SITE_CONFIG.instagramHandle) !== 0xf9971146 ||
+    fnv1a(SITE_CONFIG.instagramUrl) !== 0xea9f223d ||
+    fnv1a(SITE_CONFIG.telegramUrl) !== 0x06b6bdfb
+  ) {
+    throw new Error('FATAL: Unauthorized modification of APEX CARNAGE LIVE configuration.');
+  }
+})();
+
 export const COUNTER_API_CONFIG = {
   baseUrl: 'https://api.counterapi.dev/v2',
   // Set your free CounterAPI v2 workspace slug here (from https://counterapi.dev)
