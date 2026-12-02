@@ -11,7 +11,7 @@
     instagramHandle: '@apex.carnage.live',
     instagramUrl: 'https://www.instagram.com/apex.carnage.live/',
     telegramChannelUrl: 'https://t.me/+bmeECrH6ozc2YTA1',
-    telegramUrl: 'https://t.me/Apex_unban_bot',
+    telegramUrl: 'https://t.me/+bmeECrH6ozc2YTA1',
     showcaseAssets: [],
     analytics: {
       baseUrl: 'https://api.counterapi.dev/v2',
@@ -961,6 +961,10 @@
     let confirmed = false;
     let isVerifying = false;
 
+    let ocrScanning = false;
+    let ocrVerified = false;
+    let ocrScanJobId = 0;
+
     const MAX_BYTES = 15 * 1024 * 1024;
     const step1Card = document.getElementById('step1-card');
     const uploadCard = document.getElementById('upload-card');
@@ -978,6 +982,13 @@
     const previewImg = document.getElementById('preview-img');
     const previewFilename = document.getElementById('preview-filename');
     const previewDims = document.getElementById('preview-dims');
+    const ocrScanBox = document.getElementById('ocr-scan-box');
+    const ocrScanTitle = document.getElementById('ocr-scan-title');
+    const ocrScanPct = document.getElementById('ocr-scan-pct');
+    const ocrScanBar = document.getElementById('ocr-scan-bar');
+    const ocrPillName = document.getElementById('ocr-pill-name');
+    const ocrPillFollow = document.getElementById('ocr-pill-follow');
+    const ocrScanDetail = document.getElementById('ocr-scan-detail');
     const clearBtn = document.getElementById('clear-screenshot-btn');
     const uploadError = document.getElementById('upload-error');
     const confirmLabel = document.getElementById('confirm-label');
@@ -1041,6 +1052,18 @@
         scrollToTarget(uploadCard, browseLabel);
         return;
       }
+      if (ocrScanning && !state.unlocked) {
+        showStepWarning('Please wait a moment while your device finishes scanning the screenshot text...');
+        scrollToTarget(uploadCard, null);
+        return;
+      }
+      if (!ocrVerified && !state.unlocked) {
+        showStepWarning(
+          'Screenshot must clearly show "APEX CARNAGE LIVE" (@apex.carnage.live) and "Following" to proceed to the next step.'
+        );
+        scrollToTarget(uploadCard, clearBtn);
+        return;
+      }
       if (!confirmed && !state.unlocked) {
         showStepWarning('Please tick the confirmation checkbox above, then click Verify Screenshot.');
         scrollToTarget(step4Card, confirmCheckbox);
@@ -1059,7 +1082,9 @@
       const hasImage = Boolean(previewUrl);
       const activeStep = state.unlocked
         ? 5
-        : confirmed && hasImage
+        : confirmed && hasImage && ocrVerified
+        ? 4
+        : hasImage && ocrVerified
         ? 4
         : hasImage
         ? 3
@@ -1104,22 +1129,38 @@
       const s3 = document.getElementById('status-step3');
       if (s1) s1.textContent = state.instagramClicked ? 'Followed' : 'Pending';
       if (s2) {
-        s2.textContent = hasImage || state.unlocked ? 'Uploaded' : state.instagramClicked ? 'Open Now' : 'Locked';
+        s2.textContent = state.unlocked
+          ? 'Verified'
+          : !hasImage
+          ? state.instagramClicked
+            ? 'Open Now'
+            : 'Locked'
+          : ocrScanning
+          ? 'Scanning...'
+          : ocrVerified
+          ? 'Text Matched'
+          : 'Failed Scan';
       }
-      if (s3) s3.textContent = state.unlocked ? 'Verified' : confirmed ? 'Ready' : 'Pending';
+      if (s3) {
+        s3.textContent = state.unlocked
+          ? 'Verified'
+          : ocrVerified && confirmed
+          ? 'Ready'
+          : 'Pending';
+      }
 
-      // Confirmation checkbox state
-      const checkboxDisabled = !hasImage || !state.instagramClicked;
+      // Confirmation checkbox state — enabled ONLY when local OCR detects "APEX CARNAGE LIVE" & "Following"
+      const checkboxDisabled = !hasImage || !state.instagramClicked || ocrScanning || !ocrVerified;
       if (confirmCheckbox) {
         confirmCheckbox.disabled = checkboxDisabled;
-        confirmCheckbox.checked = confirmed;
+        confirmCheckbox.checked = confirmed && ocrVerified;
       }
       if (confirmLabel) {
         confirmLabel.classList.toggle('is-disabled', checkboxDisabled);
-        confirmLabel.classList.toggle('is-checked', hasImage && confirmed);
+        confirmLabel.classList.toggle('is-checked', hasImage && ocrVerified && confirmed);
       }
 
-      const canUnlock = Boolean(state.instagramClicked && hasImage && confirmed);
+      const canUnlock = Boolean(state.instagramClicked && hasImage && ocrVerified && !ocrScanning && confirmed);
       if (canUnlock || state.unlocked) {
         showStepWarning(null);
       }
@@ -1130,12 +1171,14 @@
       if (unlockBtnLabel) {
         unlockBtnLabel.textContent = isVerifying
           ? 'Verifying Screenshot...'
+          : ocrScanning
+          ? 'Scanning Screenshot Text...'
           : state.unlocked
           ? 'Screenshot Verified'
           : 'Verify Screenshot';
       }
 
-      // Locked vs Unlocked view (Bot URL & handle are NEVER displayed as text anywhere)
+      // Locked vs Unlocked view
       if (stateLocked) stateLocked.classList.toggle('hidden', state.unlocked);
       if (stateUnlocked) {
         stateUnlocked.classList.toggle('hidden', !state.unlocked);
@@ -1147,8 +1190,8 @@
       }
       if (resetWrap) resetWrap.classList.toggle('hidden', !state.unlocked);
 
-      // Join buttons link to the Telegram channel; Step 5 UNBAN YOUR ID button links to the bot ONLY after verification
       const channelUrl = CONFIG.telegramChannelUrl || 'https://t.me/+bmeECrH6ozc2YTA1';
+      const targetTelegramUrl = CONFIG.telegramUrl || channelUrl;
       const channelAnchors = [
         document.getElementById('header-cta-unlocked'),
         document.getElementById('mobile-cta-unlocked'),
@@ -1161,7 +1204,7 @@
 
       if (unlockedBotCta) {
         if (state.unlocked) {
-          unlockedBotCta.href = CONFIG.telegramUrl;
+          unlockedBotCta.href = targetTelegramUrl;
         } else {
           unlockedBotCta.removeAttribute('href');
         }
@@ -1216,7 +1259,28 @@
       previewIsObjectUrl = false;
     };
 
+    const resetOcrBox = () => {
+      ocrScanJobId += 1;
+      ocrScanning = false;
+      ocrVerified = false;
+      if (ocrScanBox) {
+        ocrScanBox.classList.add('hidden');
+        ocrScanBox.classList.remove('is-passed', 'is-failed');
+      }
+      if (ocrScanBar) ocrScanBar.style.width = '0%';
+      if (ocrScanPct) ocrScanPct.textContent = '0%';
+      if (ocrPillName) {
+        ocrPillName.classList.remove('is-found', 'is-missing');
+        ocrPillName.textContent = 'APEX CARNAGE LIVE';
+      }
+      if (ocrPillFollow) {
+        ocrPillFollow.classList.remove('is-found', 'is-missing');
+        ocrPillFollow.textContent = 'Following';
+      }
+    };
+
     const clearImage = () => {
+      resetOcrBox();
       revokePreview();
       fileName = null;
       dimensions = null;
@@ -1233,7 +1297,269 @@
       return /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || '');
     };
 
-    const commitLoadedImage = (srcUrl, isObjectUrl, file, width, height) => {
+    // Ensure Tesseract.js is available for 100% local on-device OCR
+    const ensureTesseractLoaded = () => {
+      if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+        return Promise.resolve(window.Tesseract);
+      }
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.async = true;
+        script.onload = () => {
+          if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+            resolve(window.Tesseract);
+          } else {
+            reject(new Error('Local OCR engine unavailable'));
+          }
+        };
+        script.onerror = () => reject(new Error('Failed to load local OCR engine'));
+        document.head.appendChild(script);
+      });
+    };
+
+    // Python-equivalent keyword matcher checking for "APEX CARNAGE LIVE" and "Following"
+    const evaluateFollowScreenshotText = (rawText) => {
+      const text = String(rawText || '').toLowerCase();
+      const norm = text.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const compact = text.replace(/[^a-z0-9]/g, '');
+
+      const hasApexName =
+        norm.includes('apex carnage live') ||
+        compact.includes('apexcarnagelive') ||
+        norm.includes('apex carnage') ||
+        compact.includes('apexcarnage') ||
+        norm.includes('carnage live') ||
+        compact.includes('carnagelive') ||
+        (norm.includes('apex') && (norm.includes('carnage') || compact.includes('carnage')));
+
+      const hasFollowing =
+        /\b(following|foliowing|foiiowing|f0llowing|followlng|follow1ng|fol1owing|followed)\b/.test(norm) ||
+        compact.includes('following') ||
+        compact.includes('foliowing') ||
+        compact.includes('foiiowing') ||
+        compact.includes('f0llowing') ||
+        compact.includes('followlng');
+
+      const hasUnfollowedFollowBtn = !hasFollowing && /\bfollow\b/.test(norm);
+
+      return {
+        hasApexName,
+        hasFollowing,
+        hasUnfollowedFollowBtn,
+      };
+    };
+
+    // Build optimized high-contrast canvases (light & dark mode) for fast, accurate local OCR
+    const buildOcrCanvases = (imgEl) => {
+      const natW = imgEl.naturalWidth || imgEl.width || 800;
+      const natH = imgEl.naturalHeight || imgEl.height || 1200;
+      const isTallPortrait = natH > natW * 1.35;
+      const cropH = isTallPortrait ? Math.round(natH * 0.72) : natH;
+      const targetW = Math.min(1150, Math.max(720, natW));
+      const scale = targetW / natW;
+      const targetH = Math.max(120, Math.round(cropH * scale));
+
+      const baseCanvas = document.createElement('canvas');
+      baseCanvas.width = targetW;
+      baseCanvas.height = targetH;
+      const baseCtx = baseCanvas.getContext('2d');
+      if (!baseCtx) return [imgEl];
+      baseCtx.drawImage(imgEl, 0, 0, natW, cropH, 0, 0, targetW, targetH);
+
+      let imgData;
+      try {
+        imgData = baseCtx.getImageData(0, 0, targetW, targetH);
+      } catch {
+        return [baseCanvas];
+      }
+
+      const data = imgData.data;
+      let lumSum = 0;
+      const pixelCount = data.length / 4;
+      for (let i = 0; i < data.length; i += 16) {
+        lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      const avgLum = lumSum / Math.max(1, Math.floor(pixelCount / 4));
+
+      const makeProcessedCanvas = (invert, contrastFactor) => {
+        const c = document.createElement('canvas');
+        c.width = targetW;
+        c.height = targetH;
+        const ctx = c.getContext('2d');
+        if (!ctx) return baseCanvas;
+        const copy = ctx.createImageData(targetW, targetH);
+        const dst = copy.data;
+        for (let i = 0; i < data.length; i += 4) {
+          let lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          if (invert) lum = 255 - lum;
+          lum = Math.min(255, Math.max(0, (lum - 128) * contrastFactor + 128));
+          dst[i] = lum;
+          dst[i + 1] = lum;
+          dst[i + 2] = lum;
+          dst[i + 3] = 255;
+        }
+        ctx.putImageData(copy, 0, 0);
+        return c;
+      };
+
+      const darkModeInvertedCanvas = makeProcessedCanvas(true, 1.65);
+      const lightModeNormalCanvas = makeProcessedCanvas(false, 1.55);
+
+      return avgLum < 128
+        ? [darkModeInvertedCanvas, lightModeNormalCanvas, baseCanvas]
+        : [lightModeNormalCanvas, darkModeInvertedCanvas, baseCanvas];
+    };
+
+    const runLocalDeviceOcrVerification = async (imgEl, jobId) => {
+      ocrScanning = true;
+      ocrVerified = false;
+      confirmed = false;
+
+      if (ocrScanBox) {
+        ocrScanBox.classList.remove('hidden', 'is-passed', 'is-failed');
+      }
+      if (ocrScanTitle) {
+        ocrScanTitle.textContent = 'Scanning screenshot on device...';
+      }
+      if (ocrScanPct) ocrScanPct.textContent = '5%';
+      if (ocrScanBar) ocrScanBar.style.width = '5%';
+      if (ocrPillName) {
+        ocrPillName.classList.remove('is-found', 'is-missing');
+        ocrPillName.textContent = 'Checking: APEX CARNAGE LIVE';
+      }
+      if (ocrPillFollow) {
+        ocrPillFollow.classList.remove('is-found', 'is-missing');
+        ocrPillFollow.textContent = 'Checking: Following';
+      }
+      if (ocrScanDetail) {
+        ocrScanDetail.textContent =
+          'Running local device verification to detect "APEX CARNAGE LIVE" and "Following" inside your screenshot...';
+      }
+      syncUI(false, false);
+
+      try {
+        const TesseractLib = await ensureTesseractLoaded();
+        if (jobId !== ocrScanJobId) return;
+
+        const canvases = buildOcrCanvases(imgEl);
+        let foundName = false;
+        let foundFollowing = false;
+        let sawUnfollowedBtn = false;
+
+        for (let passIdx = 0; passIdx < Math.min(2, canvases.length); passIdx += 1) {
+          if (jobId !== ocrScanJobId) return;
+          const passWeight = passIdx === 0 ? 0.65 : 0.35;
+          const passOffset = passIdx === 0 ? 0 : 65;
+
+          const result = await TesseractLib.recognize(canvases[passIdx], 'eng', {
+            logger: (m) => {
+              if (jobId !== ocrScanJobId) return;
+              if (m && typeof m.progress === 'number') {
+                const pct = Math.min(98, Math.max(8, Math.round(passOffset + m.progress * 100 * passWeight)));
+                if (ocrScanPct) ocrScanPct.textContent = pct + '%';
+                if (ocrScanBar) ocrScanBar.style.width = pct + '%';
+              }
+            },
+          });
+
+          if (jobId !== ocrScanJobId) return;
+          const text = result && result.data && result.data.text ? result.data.text : '';
+          const check = evaluateFollowScreenshotText(text);
+          if (check.hasApexName) foundName = true;
+          if (check.hasFollowing) foundFollowing = true;
+          if (check.hasUnfollowedFollowBtn) sawUnfollowedBtn = true;
+
+          if (foundName && foundFollowing) {
+            break;
+          }
+        }
+
+        if (jobId !== ocrScanJobId) return;
+        ocrScanning = false;
+        ocrVerified = Boolean(foundName && foundFollowing);
+
+        if (ocrScanPct) ocrScanPct.textContent = '100%';
+        if (ocrScanBar) ocrScanBar.style.width = '100%';
+
+        if (ocrPillName) {
+          ocrPillName.classList.toggle('is-found', foundName);
+          ocrPillName.classList.toggle('is-missing', !foundName);
+          ocrPillName.textContent = (foundName ? '✓ ' : '✗ ') + 'APEX CARNAGE LIVE';
+        }
+        if (ocrPillFollow) {
+          ocrPillFollow.classList.toggle('is-found', foundFollowing);
+          ocrPillFollow.classList.toggle('is-missing', !foundFollowing);
+          ocrPillFollow.textContent = (foundFollowing ? '✓ ' : '✗ ') + 'Following';
+        }
+
+        if (ocrVerified) {
+          confirmed = true;
+          if (ocrScanBox) {
+            ocrScanBox.classList.add('is-passed');
+            ocrScanBox.classList.remove('is-failed');
+          }
+          if (ocrScanTitle) {
+            ocrScanTitle.textContent = 'Local Device Verification Passed ✓';
+          }
+          if (ocrScanDetail) {
+            ocrScanDetail.textContent =
+              'Verified on your device: "APEX CARNAGE LIVE" and "Following" were detected in the screenshot. Proceed to Step 4 below.';
+          }
+          showUploadError(null);
+          showStepWarning(null);
+          syncUI(false, false);
+
+          window.setTimeout(() => {
+            scrollToTarget(step4Card, unlockBtn);
+          }, 220);
+        } else {
+          confirmed = false;
+          if (ocrScanBox) {
+            ocrScanBox.classList.add('is-failed');
+            ocrScanBox.classList.remove('is-passed');
+          }
+          if (ocrScanTitle) {
+            ocrScanTitle.textContent = 'Screenshot Verification Failed ✗';
+          }
+
+          let failReason =
+            'Could not detect both "APEX CARNAGE LIVE" and "Following" in this image. Please upload a clear screenshot of @apex.carnage.live showing "Following".';
+          if (foundName && !foundFollowing) {
+            failReason = sawUnfollowedBtn
+              ? '"APEX CARNAGE LIVE" was found, but the button still says "Follow" instead of "Following". Tap Follow first, then take the screenshot.'
+              : '"APEX CARNAGE LIVE" was detected, but "Following" was not found. Make sure you followed @apex.carnage.live and the "Following" button is visible.';
+          } else if (!foundName && foundFollowing) {
+            failReason =
+              '"Following" was detected, but "APEX CARNAGE LIVE" (@apex.carnage.live) was not found. Make sure the screenshot is from the @apex.carnage.live profile.';
+          }
+
+          if (ocrScanDetail) ocrScanDetail.textContent = failReason;
+          showUploadError(failReason);
+          syncUI(false, false);
+        }
+      } catch {
+        if (jobId !== ocrScanJobId) return;
+        ocrScanning = false;
+        ocrVerified = false;
+        confirmed = false;
+        if (ocrScanBox) {
+          ocrScanBox.classList.add('is-failed');
+          ocrScanBox.classList.remove('is-passed');
+        }
+        if (ocrScanTitle) {
+          ocrScanTitle.textContent = 'Could Not Scan Screenshot Text';
+        }
+        if (ocrScanDetail) {
+          ocrScanDetail.textContent =
+            'Local OCR engine could not verify "APEX CARNAGE LIVE" and "Following". Please check your internet connection and re-select the screenshot.';
+        }
+        showUploadError('Please re-upload a clear screenshot showing "APEX CARNAGE LIVE" and "Following".');
+        syncUI(false, false);
+      }
+    };
+
+    const commitLoadedImage = (srcUrl, isObjectUrl, file, width, height, probeImg) => {
       if (dropzoneTitle) {
         dropzoneTitle.textContent = 'Drag & drop your screenshot here, or browse from device';
       }
@@ -1257,11 +1583,10 @@
       if (dropzone) dropzone.classList.add('hidden');
       if (previewBox) previewBox.classList.remove('hidden');
       if (clearBtn) clearBtn.classList.remove('hidden');
-      syncUI(false, false);
 
-      window.setTimeout(() => {
-        scrollToTarget(step4Card, confirmCheckbox);
-      }, 220);
+      ocrScanJobId += 1;
+      const currentJobId = ocrScanJobId;
+      void runLocalDeviceOcrVerification(probeImg, currentJobId);
     };
 
     const processFile = (file) => {
@@ -1299,7 +1624,7 @@
           }
           const imgFallback = new Image();
           imgFallback.onload = () => {
-            commitLoadedImage(dataUrl, false, file, imgFallback.naturalWidth, imgFallback.naturalHeight);
+            commitLoadedImage(dataUrl, false, file, imgFallback.naturalWidth, imgFallback.naturalHeight, imgFallback);
           };
           imgFallback.onerror = () => {
             if (dropzoneTitle) {
@@ -1324,7 +1649,7 @@
       const probe = new Image();
 
       probe.onload = () => {
-        commitLoadedImage(objectUrl, true, file, probe.naturalWidth, probe.naturalHeight);
+        commitLoadedImage(objectUrl, true, file, probe.naturalWidth, probe.naturalHeight, probe);
       };
 
       probe.onerror = () => {
@@ -1401,7 +1726,7 @@
 
     if (confirmLabel) {
       confirmLabel.addEventListener('click', (e) => {
-        if (!state.instagramClicked || !previewUrl) {
+        if (!state.instagramClicked || !previewUrl || ocrScanning || !ocrVerified) {
           e.preventDefault();
           scrollToNextIncompleteTask();
         }
@@ -1410,6 +1735,12 @@
 
     if (confirmCheckbox) {
       confirmCheckbox.addEventListener('change', (e) => {
+        if (!ocrVerified) {
+          e.target.checked = false;
+          confirmed = false;
+          scrollToNextIncompleteTask();
+          return;
+        }
         confirmed = Boolean(e.target.checked);
         syncUI(false, false);
       });
@@ -1417,8 +1748,8 @@
 
     if (unlockBtn) {
       unlockBtn.addEventListener('click', () => {
-        if (isVerifying) return;
-        if (!state.instagramClicked || !previewUrl || !confirmed) {
+        if (isVerifying || ocrScanning) return;
+        if (!state.instagramClicked || !previewUrl || !ocrVerified || !confirmed) {
           scrollToNextIncompleteTask();
           return;
         }

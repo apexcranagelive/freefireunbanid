@@ -338,6 +338,22 @@
                     <span id="preview-filename" class="preview-filename"></span>
                     <span id="preview-dims" class="preview-dims"></span>
                   </div>
+                  <div id="ocr-scan-box" class="ocr-scan-box hidden" aria-live="polite">
+                    <div class="ocr-scan-head">
+                      <span id="ocr-scan-title" class="ocr-scan-title">Scanning screenshot on device...</span>
+                      <span id="ocr-scan-pct" class="ocr-scan-pct">0%</span>
+                    </div>
+                    <div id="ocr-scan-bar-wrap" class="ocr-scan-bar-wrap">
+                      <div id="ocr-scan-bar" class="ocr-scan-bar"></div>
+                    </div>
+                    <div class="ocr-check-pills">
+                      <span id="ocr-pill-name" class="ocr-check-pill">APEX CARNAGE LIVE</span>
+                      <span id="ocr-pill-follow" class="ocr-check-pill">Following</span>
+                    </div>
+                    <p id="ocr-scan-detail" class="ocr-scan-detail">
+                      Checking screenshot text locally on your device for "APEX CARNAGE LIVE" and "Following"...
+                    </p>
+                  </div>
                 </div>
 
                 <p id="upload-error" role="alert" class="error-text hidden"></p>
@@ -889,6 +905,7 @@
 
     <div id="sr-announce" class="sr-only" aria-live="polite"></div>
 
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
     <script src="./config.js" defer></script>
     <script src="./script.js" defer></script>
   </body>

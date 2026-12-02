@@ -40,7 +40,7 @@ LICENSE
 ## Easy Editing (`config.js`)
 
 Open `config.js` to change:
-- **Telegram Bot Link**: Currently set to `https://t.me/Apex_unban_bot` (unlocked only after the visitor clicks Follow Instagram, uploads their screenshot, and confirms it).
+- **Telegram Link**: Set to `https://t.me/+bmeECrH6ozc2YTA1` (unlocked only after the visitor clicks Follow Instagram, uploads their screenshot, and local device OCR verifies `"APEX CARNAGE LIVE"` and `"Following"`).
 - **Instagram Profile**: Currently set to `@apex.carnage.live`.
 - **Images**: Stored in `assets/images/`.
 - **Optional Global Analytics**: Add your free [CounterAPI v2](https://counterapi.dev) workspace slug in `config.js` under `analytics.workspace`.

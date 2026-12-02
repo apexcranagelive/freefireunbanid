@@ -18,8 +18,8 @@ window.APEX_CONFIG = {
   // Public Telegram channel invite for Join buttons
   telegramChannelUrl: 'https://t.me/+bmeECrH6ozc2YTA1',
 
-  // Official Telegram bot target — never printed as text on the page, unlocked only after Step 1 follow + screenshot verification
-  telegramUrl: 'https://t.me/Apex_unban_bot',
+  // Official Telegram target — unlocked only after Step 1 follow + local screenshot verification
+  telegramUrl: 'https://t.me/+bmeECrH6ozc2YTA1',
 
   logoSrc: './assets/icons/apex-logo.svg',
 

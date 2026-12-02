@@ -2013,6 +2013,116 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.ocr-scan-box {
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(10, 12, 22, 0.92);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ocr-scan-box.is-passed {
+  background: rgba(16, 185, 129, 0.08);
+  border-top-color: rgba(52, 211, 153, 0.35);
+}
+
+.ocr-scan-box.is-failed {
+  background: rgba(255, 23, 68, 0.08);
+  border-top-color: rgba(255, 23, 68, 0.38);
+}
+
+.ocr-scan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ocr-scan-title {
+  color: var(--text-white);
+}
+
+.ocr-scan-box.is-passed .ocr-scan-title {
+  color: var(--emerald);
+}
+
+.ocr-scan-box.is-failed .ocr-scan-title {
+  color: var(--neon-red);
+}
+
+.ocr-scan-pct {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--blue-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.ocr-scan-bar-wrap {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.ocr-scan-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--electric-blue), var(--neon-purple), var(--neon-red));
+  transition: width 0.2s var(--ease-out);
+}
+
+.ocr-scan-box.is-passed .ocr-scan-bar {
+  background: var(--emerald);
+}
+
+.ocr-scan-box.is-failed .ocr-scan-bar {
+  background: var(--neon-red);
+}
+
+.ocr-check-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ocr-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ocr-check-pill.is-found {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--emerald);
+}
+
+.ocr-check-pill.is-missing {
+  border-color: rgba(255, 23, 68, 0.55);
+  background: rgba(255, 23, 68, 0.15);
+  color: #fda4af;
+}
+
+.ocr-scan-detail {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-body);
+}
+
 .error-text {
   margin: 0.75rem 0 0;
   font-size: 0.78rem;
