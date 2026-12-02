@@ -46,10 +46,8 @@
     </script>
   </head>
   <body data-apex-community="APEX CARNAGE LIVE">
-    <!-- Cinematic Loading Screen -->
-    <div id="loading-screen" class="loading-screen" role="dialog" aria-label="Loading APEX ID UNBAN BOT">
-      <div class="loading-glow loading-glow--red" aria-hidden="true"></div>
-      <div class="loading-glow loading-glow--blue" aria-hidden="true"></div>
+    <!-- Integrity Seal Carrier (Hidden during Multi-Agent Live Build) -->
+    <div id="loading-screen" class="loading-screen is-hidden" role="dialog" aria-label="Loading APEX ID UNBAN BOT" aria-hidden="true">
       <div class="loading-inner">
         <img
           src="./assets/icons/apex-logo.svg"
@@ -59,11 +57,13 @@
         />
         <h2 class="loading-title">APEX ID UNBAN BOT</h2>
         <p class="loading-sub">APEX CARNAGE LIVE</p>
-        <div class="loading-bar-track" aria-hidden="true">
-          <div class="loading-bar-fill"></div>
-        </div>
-        <button type="button" id="skip-intro-btn" class="loading-skip">Skip Intro</button>
       </div>
+    </div>
+
+    <!-- Multi-Agent Live Collaborative Website Construction Overlay Layer -->
+    <div id="collab-builder-layer" class="collab-builder-layer" aria-hidden="true">
+      <div id="collab-boxes-stage" class="collab-boxes-stage"></div>
+      <div id="collab-cursors-stage" class="collab-cursors-stage"></div>
     </div>
 
     <!-- Fullscreen Background Video -->
@@ -170,9 +170,19 @@
               POWERED BY APEX CARNAGE LIVE<span class="sep" aria-hidden="true">·</span>Community Access Portal
             </p>
             <h1 class="hero-headline">
-              <span class="gradient-text">WELCOME TO APEX ID UNBAN WEBSITE</span>
+              <span
+                id="hero-headline-typed"
+                class="gradient-text"
+                data-typewriter="WELCOME TO APEX ID UNBAN WEBSITE"
+                data-type-speed="28"
+              >WELCOME TO APEX ID UNBAN WEBSITE</span>
             </h1>
-            <p class="hero-tagline">YOUR ACCOUNT. YOUR JOURNEY. YOUR SECOND CHANCE.</p>
+            <p
+              id="hero-tagline-typed"
+              class="hero-tagline"
+              data-typewriter="YOUR ACCOUNT. YOUR JOURNEY. YOUR SECOND CHANCE."
+              data-type-speed="20"
+            >YOUR ACCOUNT. YOUR JOURNEY. YOUR SECOND CHANCE.</p>
             <p class="hero-desc">
               Welcome to <strong>APEX CARNAGE LIVE</strong>, your dedicated gaming community portal.
               Experience a platform designed to bring gaming enthusiasts together with easy access to
@@ -180,7 +190,7 @@
             </p>
 
             <div class="hero-ctas">
-              <button type="button" class="btn btn-primary neon-red-glow" data-scroll-verify>
+              <button type="button" id="hero-get-started-btn" class="btn btn-primary neon-red-glow" data-scroll-verify>
                 <span>GET STARTED</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M7 7l10 10M17 7v10H7" />
@@ -249,7 +259,10 @@
           <div class="section-header">
             <div>
               <p class="section-kicker kicker-red">01 · Free ID Unban Access</p>
-              <h2 class="section-title">Verify Follow &amp; Claim Telegram Bot Reward</h2>
+              <h2
+                class="section-title"
+                data-scroll-typewriter="Verify Follow & Claim Telegram Bot Reward"
+              >Verify Follow &amp; Claim Telegram Bot Reward</h2>
             </div>
             <p class="section-subtitle">
               Follow @apex.carnage.live and verify your screenshot locally to receive the official Telegram bot link as your community reward.
@@ -505,7 +518,10 @@
           <div class="section-header">
             <div>
               <p class="section-kicker kicker-purple">02 · Live Portal Metrics</p>
-              <h2 class="section-title">Community Traffic &amp; Click Analytics</h2>
+              <h2
+                class="section-title"
+                data-scroll-typewriter="Community Traffic & Click Analytics"
+              >Community Traffic &amp; Click Analytics</h2>
             </div>
             <p id="analytics-source-note" class="section-subtitle">
               Live community traffic and click counters starting from 500 across visitors and portal actions.
@@ -562,7 +578,10 @@
           <div class="section-header">
             <div>
               <p class="section-kicker kicker-purple">03 · Gaming Community Hub</p>
-              <h2 class="section-title">EXPLORE THE APEX EXPERIENCE</h2>
+              <h2
+                class="section-title"
+                data-scroll-typewriter="EXPLORE THE APEX EXPERIENCE"
+              >EXPLORE THE APEX EXPERIENCE</h2>
             </div>
             <p class="section-subtitle">
               Everything you get inside APEX CARNAGE LIVE — free bot services, instant navigation, announcements, and community support.

@@ -71,6 +71,16 @@
     throw new Error('FATAL INTEGRITY LOCK: ' + (reason || 'Unauthorized modification of APEX CARNAGE LIVE'));
   }
 
+  const activeTypingCanonicalText = new WeakMap();
+
+  function getCanonicalNodeText(el) {
+    if (!el) return '';
+    if (activeTypingCanonicalText.has(el)) {
+      return String(activeTypingCanonicalText.get(el) || '');
+    }
+    return String(el.textContent || '');
+  }
+
   function verifyIntegrityOrCrash() {
     if (tamperCrashed || window.__APEX_TAMPERED__) {
       triggerFatalTamperCrash('Tamper flag active');
@@ -131,7 +141,7 @@
     ];
     for (let i = 0; i < requiredCommunitySelectors.length; i += 1) {
       const el = document.querySelector(requiredCommunitySelectors[i]);
-      if (!el || String(el.textContent || '').indexOf(c.communityName) === -1) {
+      if (!el || getCanonicalNodeText(el).indexOf(c.communityName) === -1) {
         triggerFatalTamperCrash('DOM community name removed or modified: ' + requiredCommunitySelectors[i]);
         return false;
       }
@@ -140,7 +150,7 @@
     const requiredBrandSelectors = ['.loading-title', '.brand-title'];
     for (let i = 0; i < requiredBrandSelectors.length; i += 1) {
       const el = document.querySelector(requiredBrandSelectors[i]);
-      if (!el || fnv1aHash(String(el.textContent || '').trim()) !== 0xd7f1db3f) {
+      if (!el || fnv1aHash(getCanonicalNodeText(el).trim()) !== 0xd7f1db3f) {
         triggerFatalTamperCrash('DOM brand title modified: ' + requiredBrandSelectors[i]);
         return false;
       }
@@ -149,7 +159,7 @@
     const requiredHandleSelectors = ['#step1-card .card-title', '#confirm-label', '#footer-ig-link'];
     for (let i = 0; i < requiredHandleSelectors.length; i += 1) {
       const el = document.querySelector(requiredHandleSelectors[i]);
-      if (!el || String(el.textContent || '').indexOf(c.instagramHandle) === -1) {
+      if (!el || getCanonicalNodeText(el).indexOf(c.instagramHandle) === -1) {
         triggerFatalTamperCrash('DOM Instagram handle modified: ' + requiredHandleSelectors[i]);
         return false;
       }
@@ -178,7 +188,7 @@
         window.setTimeout(() => {
           checkScheduled = false;
           verifyIntegrityOrCrash();
-        }, 120);
+        }, 450);
       });
       obs.observe(document.documentElement, {
         attributes: true,
@@ -190,36 +200,887 @@
   }
 
   // --------------------------------------------------------------------------
-  // 1. LOADING SCREEN
+  // 1. 30-CURSOR COLLABORATIVE LIVE WEBSITE BUILDER (ULTRA-SMOOTH 60/120FPS)
   // --------------------------------------------------------------------------
   function initLoadingScreen() {
-    const screen = document.getElementById('loading-screen');
-    const skipBtn = document.getElementById('skip-intro-btn');
-    if (!screen) return;
-
-    const dismiss = () => {
-      screen.classList.add('is-hidden');
-      window.setTimeout(() => {
-        screen.style.display = 'none';
-      }, 400);
-    };
-
-    if (prefersReducedMotion) {
-      dismiss();
-      return;
+    const legacyLoader = document.getElementById('loading-screen');
+    if (legacyLoader) {
+      legacyLoader.classList.add('is-hidden');
+      legacyLoader.style.display = 'none';
     }
 
-    const timer = window.setTimeout(dismiss, 1000);
-    if (skipBtn) {
-      skipBtn.addEventListener('click', () => {
-        window.clearTimeout(timer);
-        dismiss();
+    const builderLayer = document.getElementById('collab-builder-layer');
+    const boxesStage = document.getElementById('collab-boxes-stage');
+    const cursorsStage = document.getElementById('collab-cursors-stage');
+
+    if (!builderLayer || !boxesStage || !cursorsStage) return;
+
+    // 30 Independent Clean Collaborator Cursor Arrows (No text labels on arrows)
+    const CURSOR_COLORS = [
+      '#FACC15', '#38BDF8', '#34D399', '#F472B6', '#FB923C',
+      '#A78BFA', '#22D3EE', '#A3E635', '#FB7185', '#2DD4BF',
+      '#818CF8', '#FBBF24', '#60A5FA', '#4ADE80', '#E879F9',
+      '#F97316', '#FF1744', '#67E8F9', '#C084FC', '#FDE047',
+      '#38BDF8', '#10B981', '#F43F5E', '#FB923C', '#8B5CF6',
+      '#06B6D4', '#84CC16', '#EC4899', '#14B8A6', '#6366F1',
+    ];
+
+    const vwInit = window.innerWidth || 1200;
+    const vhInit = window.innerHeight || 800;
+
+    const agents = CURSOR_COLORS.map((color, idx) => {
+      const el = document.createElement('div');
+      el.className = 'collab-agent-cursor is-hidden';
+      el.style.setProperty('--agent-color', color);
+      el.innerHTML =
+        '<div class="collab-agent-ripple"></div>' +
+        '<svg class="collab-agent-svg" viewBox="0 0 18 18" fill="none">' +
+        '<path d="M2.2 1.8L15.8 8.1L9.6 10.1L7.3 16.2L2.2 1.8Z" fill="' +
+        color +
+        '" stroke="#090b12" stroke-width="1.35" stroke-linejoin="round" />' +
+        '</svg>';
+      cursorsStage.appendChild(el);
+
+      const angle = (idx / CURSOR_COLORS.length) * Math.PI * 2;
+      const startX = vwInit * 0.5 + Math.cos(angle) * (vwInit * 0.44);
+      const startY = vhInit * 0.46 + Math.sin(angle) * (vhInit * 0.41);
+      const homeX = vwInit * (0.12 + ((idx * 31) % 76) / 100);
+      const homeY = vhInit * (0.14 + ((idx * 23) % 70) / 100);
+
+      return {
+        id: idx,
+        color,
+        el,
+        x: startX,
+        y: startY,
+        vx: 0,
+        vy: 0,
+        targetX: homeX,
+        targetY: homeY,
+        homeX,
+        homeY,
+        boundEl: null,
+        boundBox: null,
+        role: 'idle', // 'drag-corner' | 'type-head' | 'anchor-nw' | 'idle'
+        seed: idx * 1.47,
+        curveSign: idx % 2 === 0 ? 1 : -1,
+      };
+    });
+
+    let isRunning = false;
+    let rafId = null;
+    let lastFrameTime = 0;
+    let scheduledTimers = [];
+    let activeSelections = [];
+    let activeTypers = [];
+    let trackedNodes = [];
+
+    // Smooth critically-damped camera scroll state
+    let cameraScrollY = 0;
+    let targetScrollY = 0;
+    let maxPageScrollY = 0;
+
+    function triggerCursorClick(ag) {
+      if (!ag || !ag.el) return;
+      ag.el.classList.remove('is-clicking');
+      ag.el.classList.add('is-clicking');
+      window.setTimeout(() => {
+        if (ag && ag.el) ag.el.classList.remove('is-clicking');
+      }, 360);
+    }
+
+    function sendAgentToPoint(agentIdx, x, y) {
+      const ag = agents[agentIdx % agents.length];
+      if (!ag) return;
+      const vw = window.innerWidth || 1200;
+      const vh = window.innerHeight || 800;
+      ag.boundEl = null;
+      ag.boundBox = null;
+      ag.role = 'idle';
+      ag.homeX = Math.max(16, Math.min(vw - 28, x));
+      ag.homeY = Math.max(16, Math.min(vh - 28, y));
+      ag.targetX = ag.homeX;
+      ag.targetY = ag.homeY;
+    }
+
+    function assignAgentToBoxRole(agentIdx, sel, role) {
+      const ag = agents[agentIdx % agents.length];
+      if (!ag || !sel) return;
+      ag.boundBox = sel;
+      ag.boundEl = sel.el;
+      ag.role = role;
+      triggerCursorClick(ag);
+    }
+
+    function createBlankDragSelectionBox(el, opts) {
+      if (!el || !boxesStage) return null;
+      const options = opts || {};
+      const box = document.createElement('div');
+      box.className =
+        'collab-select-box' + (options.isFrame ? ' collab-select-box--frame' : '');
+      const color = options.color || '#38BDF8';
+      const fill = options.isFrame
+        ? 'rgba(56, 189, 248, 0.025)'
+        : options.fill || 'rgba(56, 189, 248, 0.09)';
+      box.style.setProperty('--box-color', color);
+      box.style.setProperty('--box-fill', fill);
+
+      box.innerHTML =
+        '<span class="collab-handle collab-handle--nw"></span>' +
+        '<span class="collab-handle collab-handle--ne"></span>' +
+        '<span class="collab-handle collab-handle--sw"></span>' +
+        '<span class="collab-handle collab-handle--se"></span>';
+      boxesStage.appendChild(box);
+
+      const pad = options.isFrame ? 8 : 5;
+      const baseW = Math.max(24, el.__collabOrigW || 120);
+      const baseH = Math.max(18, el.__collabOrigH || 32);
+      const pageX = typeof el.__collabPageX === 'number' ? el.__collabPageX : 40;
+      const pageY = typeof el.__collabPageY === 'number' ? el.__collabPageY : 40;
+
+      //Estimate line count for smooth multi-line typing sweep
+      const estLines = Math.max(1, Math.min(5, Math.round(baseH / 28)));
+
+      const sel = {
+        el,
+        box,
+        pad,
+        baseW,
+        baseH,
+        pageX,
+        pageY,
+        estLines,
+        dragDuration: options.dragDuration || 360,
+        startTime: performance.now(),
+        duration: options.duration || 1100,
+        curLeft: pageX - pad,
+        curTop: pageY - cameraScrollY - pad,
+        curWidth: 14,
+        curHeight: 12,
+        lastW: -1,
+        lastH: -1,
+        typeProgress: 0,
+        fading: false,
+      };
+
+      requestAnimationFrame(() => {
+        box.classList.add('is-active');
+      });
+
+      activeSelections.push(sel);
+      return sel;
+    }
+
+    function removeSelectionOverlay(sel) {
+      if (!sel || sel.fading) return;
+      sel.fading = true;
+      sel.box.classList.remove('is-active');
+      sel.box.classList.add('is-fading');
+      window.setTimeout(() => {
+        if (sel.box && sel.box.parentNode) {
+          sel.box.remove();
+        }
+      }, 250);
+    }
+
+    function startElementTypewriter(el, sel, typeAgentIdx, durationMs, boxColor) {
+      if (!el) return;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+      const textNodes = [];
+      let current;
+      while ((current = walker.nextNode())) {
+        if (current.nodeValue && current.nodeValue.length > 0) {
+          textNodes.push({
+            node: current,
+            full: current.nodeValue,
+          });
+        }
+      }
+
+      const totalChars = textNodes.reduce((acc, item) => acc + item.full.length, 0);
+      if (totalChars === 0) return;
+
+      // Register canonical full text for el and all descendant elements so anti-tamper guard validates canonical strings during typing
+      const canonicalTargets = [el].concat(Array.from(el.querySelectorAll('*')));
+      canonicalTargets.forEach((node) => {
+        activeTypingCanonicalText.set(node, String(node.textContent || ''));
+      });
+
+      // Lock element min-height during typing so emptying text nodes never collapses layout or shifts elements below
+      const prevMinHeight = el.style.minHeight;
+      if (el.__collabOrigH && el.__collabOrigH > 16) {
+        el.style.minHeight = Math.ceil(el.__collabOrigH) + 'px';
+      }
+
+      const caret = document.createElement('span');
+      caret.className = 'collab-typing-caret';
+      caret.style.setProperty('--caret-color', boxColor || '#38BDF8');
+      caret.setAttribute('aria-hidden', 'true');
+
+      // Empty all text nodes to 0 characters BEFORE revealing element inside the dragged box
+      textNodes.forEach((item) => {
+        item.node.nodeValue = '';
+      });
+      el.appendChild(caret);
+
+      const typer = {
+        el,
+        sel,
+        textNodes,
+        totalChars,
+        caret,
+        typeAgentIdx,
+        prevMinHeight,
+        lastCharBudget: -1,
+        startTime: performance.now(),
+        duration: Math.max(300, durationMs || 760),
+        done: false,
+        restore() {
+          if (this.done) return;
+          this.done = true;
+          this.textNodes.forEach((item) => {
+            item.node.nodeValue = item.full;
+          });
+          if (this.caret && this.caret.parentNode) {
+            this.caret.remove();
+          }
+          this.el.style.minHeight = this.prevMinHeight || '';
+          canonicalTargets.forEach((node) => {
+            activeTypingCanonicalText.delete(node);
+          });
+        },
+      };
+
+      activeTypers.push(typer);
+    }
+
+    // Strictly monotonic (one-way downward only) camera scroll target calculator
+    function ensureElementInViewport(targetEl) {
+      if (!targetEl) return;
+      const vh = window.innerHeight || 800;
+      const elPageY = typeof targetEl.__collabPageY === 'number' ? targetEl.__collabPageY : 0;
+      // Use top-line anchor (capped at 44px height) so tall containers never push scroll down early
+      const lineAnchorY = elPageY + Math.min(targetEl.__collabOrigH || 32, 44) * 0.5;
+      const desiredViewportY = vh * 0.46;
+
+      if (lineAnchorY - targetScrollY > desiredViewportY) {
+        const nextTarget = Math.max(0, Math.min(maxPageScrollY, lineAnchorY - desiredViewportY));
+        // STRICT ONE-WAY DOWNWARD LOCK: targetScrollY can ONLY increase, never scroll back up!
+        if (nextTarget > targetScrollY + 3) {
+          targetScrollY = nextTarget;
+        }
+      }
+    }
+
+    // Master 60/120fps Loop: Zero-Reflow GPU Transforms, Slow Monotonic Camera & 30 Cursors
+    function tickFrame(now) {
+      if (!isRunning) return;
+
+      const dt = lastFrameTime > 0 ? Math.min(0.05, Math.max(0.004, (now - lastFrameTime) * 0.001)) : 0.016;
+      lastFrameTime = now;
+
+      // 1. Strictly one-way downward, speed-capped smooth camera scroll (never reverses or rushes)
+      if (targetScrollY > cameraScrollY + 0.25) {
+        const scrollDiff = targetScrollY - cameraScrollY;
+        const rawStep = scrollDiff * (1 - Math.exp(-dt * 2.8));
+        const maxStep = 215 * dt; // Calm, steady reading-speed scroll cap (~215px/sec)
+        cameraScrollY = Math.min(targetScrollY, cameraScrollY + Math.min(rawStep, maxStep));
+        window.scrollTo(0, Math.round(cameraScrollY));
+      }
+
+      // 2. Update active text typewriters inside dragged boxes (only touch DOM when char count increments)
+      for (let i = activeTypers.length - 1; i >= 0; i -= 1) {
+        const tp = activeTypers[i];
+        const rawP = Math.min(1, (now - tp.startTime) / tp.duration);
+        // Smooth ease-out-sine typing cadence
+        const progress = Math.sin((rawP * Math.PI) / 2);
+        const charBudget = Math.max(1, Math.floor(tp.totalChars * progress));
+
+        if (charBudget !== tp.lastCharBudget) {
+          tp.lastCharBudget = charBudget;
+          let remaining = charBudget;
+          let lastActiveNode = null;
+
+          for (let j = 0; j < tp.textNodes.length; j += 1) {
+            const seg = tp.textNodes[j];
+            if (remaining >= seg.full.length) {
+              if (seg.node.nodeValue !== seg.full) {
+                seg.node.nodeValue = seg.full;
+              }
+              remaining -= seg.full.length;
+              lastActiveNode = seg.node;
+            } else if (remaining > 0) {
+              seg.node.nodeValue = seg.full.slice(0, remaining);
+              remaining = 0;
+              lastActiveNode = seg.node;
+            } else if (seg.node.nodeValue !== '') {
+              seg.node.nodeValue = '';
+            }
+          }
+
+          if (
+            lastActiveNode &&
+            lastActiveNode.parentNode &&
+            tp.caret.parentNode !== lastActiveNode.parentNode
+          ) {
+            lastActiveNode.parentNode.insertBefore(tp.caret, lastActiveNode.nextSibling);
+          }
+        }
+
+        if (tp.sel) {
+          tp.sel.typeProgress = rawP;
+        }
+
+        if (rawP >= 1) {
+          tp.restore();
+          activeTypers.splice(i, 1);
+        }
+      }
+
+      // 3. Update active selection bounding boxes via GPU translate3d (zero DOM layout reads!)
+      for (let i = activeSelections.length - 1; i >= 0; i -= 1) {
+        const sel = activeSelections[i];
+        const elapsed = now - sel.startTime;
+        if (elapsed >= sel.duration) {
+          removeSelectionOverlay(sel);
+          activeSelections.splice(i, 1);
+          continue;
+        }
+
+        let scaleW = 1;
+        let scaleH = 1;
+        if (elapsed < sel.dragDuration) {
+          const dtDrag = Math.max(0, Math.min(1, elapsed / sel.dragDuration));
+          // Silky quintic ease-out for blank box drag
+          const easeOut = 1 - Math.pow(1 - dtDrag, 4);
+          scaleW = 0.05 + 0.95 * easeOut;
+          scaleH = 0.12 + 0.88 * easeOut;
+        }
+
+        const fullW = sel.baseW + sel.pad * 2;
+        const fullH = sel.baseH + sel.pad * 2;
+        const w = Math.max(12, fullW * scaleW);
+        const h = Math.max(10, fullH * scaleH);
+        const l = sel.pageX - sel.pad;
+        const t = sel.pageY - cameraScrollY - sel.pad;
+
+        sel.curLeft = l;
+        sel.curTop = t;
+        sel.curWidth = w;
+        sel.curHeight = h;
+
+        sel.box.style.transform =
+          'translate3d(' + l.toFixed(1) + 'px, ' + t.toFixed(1) + 'px, 0)';
+
+        if (Math.abs(w - sel.lastW) > 0.25 || Math.abs(h - sel.lastH) > 0.25) {
+          sel.lastW = w;
+          sel.lastH = h;
+          sel.box.style.width = w.toFixed(1) + 'px';
+          sel.box.style.height = h.toFixed(1) + 'px';
+        }
+      }
+
+      // 4. Update all 30 collaborator cursors with frame-rate-independent spring-damped physics
+      const vw = window.innerWidth || 1200;
+      const vh = window.innerHeight || 800;
+      const cursorLerp = 1 - Math.exp(-dt * 14.5);
+
+      for (let i = 0; i < agents.length; i += 1) {
+        const ag = agents[i];
+
+        if (ag.boundBox && !ag.boundBox.fading) {
+          const b = ag.boundBox;
+          if (ag.role === 'drag-corner') {
+            // Cursor 1: drags the bottom-right corner handle out from top-left and holds the box size steady
+            ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft + b.curWidth));
+            ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop + b.curHeight));
+          } else if (ag.role === 'type-head') {
+            // Cursor 2: waits near top-left while blank box opens, then sweeps smoothly across lines as text types
+            const prog = b.typeProgress || 0;
+            const lines = b.estLines || 1;
+            const lineFloat = prog * lines;
+            const currentLine = Math.min(lines - 1, Math.floor(lineFloat));
+            const lineProg = lines === 1 ? prog : lineFloat - currentLine;
+            const lineYRatio = (currentLine + 0.58) / lines;
+
+            ag.targetX = Math.max(
+              10,
+              Math.min(vw - 22, b.curLeft + 10 + (b.curWidth - 20) * (0.04 + 0.9 * lineProg))
+            );
+            ag.targetY = Math.max(
+              10,
+              Math.min(vh - 22, b.curTop + Math.max(14, b.curHeight * lineYRatio))
+            );
+          } else if (ag.role === 'anchor-nw') {
+            ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft));
+            ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop));
+          }
+        } else {
+          // Gentle, organic figure-8 floating orbit when cursor is waiting between assignments
+          const orbitX = Math.sin(now * 0.0022 + ag.seed) * 18;
+          const orbitY = Math.cos(now * 0.0018 + ag.seed * 1.3) * 14;
+          ag.targetX = Math.max(14, Math.min(vw - 24, ag.homeX + orbitX));
+          ag.targetY = Math.max(14, Math.min(vh - 24, ag.homeY + orbitY));
+        }
+
+        const dx = ag.targetX - ag.x;
+        const dy = ag.targetY - ag.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Add subtle perpendicular arc curvature during longer glides so paths feel human & cinematic
+        const arcStrength = dist > 24 ? Math.min(42, dist * 0.14) * ag.curveSign : 0;
+        const invDist = dist > 1 ? 1 / dist : 0;
+        const perpX = -dy * invDist * arcStrength;
+        const perpY = dx * invDist * arcStrength;
+
+        ag.x += (dx + perpX * 0.35) * cursorLerp;
+        ag.y += (dy + perpY * 0.35) * cursorLerp;
+
+        ag.el.style.transform =
+          'translate3d(' + ag.x.toFixed(2) + 'px, ' + ag.y.toFixed(2) + 'px, 0)';
+      }
+
+      rafId = requestAnimationFrame(tickFrame);
+    }
+
+    // Collect all candidate elements across the page (will be sorted strictly top-to-bottom by visual Y)
+    function collectWebsiteBuildCandidates() {
+      const q = (sel) => document.querySelector(sel);
+      const qa = (sel) => Array.from(document.querySelectorAll(sel));
+
+      const rawList = [
+        // Header Row
+        { el: q('.brand-link'), mode: 'type', color: '#FACC15' },
+        { el: qa('.nav-links .nav-link')[0], mode: 'type', color: '#4ADE80' },
+        { el: qa('.nav-links .nav-link')[1], mode: 'type', color: '#60A5FA' },
+        { el: qa('.nav-links .nav-link')[2], mode: 'type', color: '#FB7185' },
+        { el: qa('.nav-links .nav-link')[3], mode: 'type', color: '#FBBF24' },
+        { el: qa('.nav-links .nav-link')[4], mode: 'type', color: '#A78BFA' },
+        { el: q('#header-cta-locked'), mode: 'type', color: '#818CF8' },
+        { el: q('#header-cta-unlocked'), mode: 'type', color: '#34D399' },
+        { el: q('#mobile-menu-toggle'), mode: 'box', color: '#38BDF8' },
+
+        // Hero Section
+        { el: q('.hero-kicker'), mode: 'type', color: '#38BDF8' },
+        { el: q('.hero-headline'), mode: 'type', color: '#38BDF8' },
+        { el: q('.hero-tagline'), mode: 'type', color: '#22D3EE' },
+        { el: q('.hero-desc'), mode: 'type', color: '#38BDF8' },
+        { el: q('#hero-get-started-btn'), mode: 'type', color: '#FF1744' },
+        { el: q('#hero-view-proof-btn'), mode: 'type', color: '#38BDF8' },
+        { el: q('.hero-meta'), mode: 'type', color: '#2DD4BF' },
+
+        { el: q('.hero-media .banner-frame'), mode: 'frame', color: '#A78BFA' },
+        { el: q('#hero-banner-img'), mode: 'box', color: '#A78BFA' },
+        { el: q('#hero-expand-btn'), mode: 'box', color: '#A3E635' },
+        { el: q('#hero-banner-cat'), mode: 'type', color: '#FB923C' },
+        { el: q('#hero-banner-title'), mode: 'type', color: '#38BDF8' },
+
+        // Section 01: 5-Step Verification
+        { el: q('#verification .section-kicker'), mode: 'type', color: '#FF1744' },
+        { el: q('#verification .section-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#verification .section-subtitle'), mode: 'type', color: '#38BDF8' },
+
+        { el: qa('#steps-strip .step-pill')[0], mode: 'type', color: '#FACC15' },
+        { el: qa('#steps-strip .step-pill')[1], mode: 'type', color: '#34D399' },
+        { el: qa('#steps-strip .step-pill')[2], mode: 'type', color: '#38BDF8' },
+        { el: qa('#steps-strip .step-pill')[3], mode: 'type', color: '#F472B6' },
+        { el: qa('#steps-strip .step-pill')[4], mode: 'type', color: '#FB923C' },
+
+        // Step 01 Card
+        { el: q('#step1-card'), mode: 'frame', color: '#38BDF8' },
+        { el: q('#step1-card .card-kicker'), mode: 'type', color: '#FB7185' },
+        { el: q('#step1-card .card-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#step1-card .card-text'), mode: 'type', color: '#38BDF8' },
+        { el: q('#follow-instagram-btn'), mode: 'type', color: '#FF1744' },
+
+        // Step 02 & 03 Upload Card
+        { el: q('#upload-card'), mode: 'frame', color: '#38BDF8' },
+        { el: q('#upload-card .card-kicker'), mode: 'type', color: '#A78BFA' },
+        { el: q('#upload-card .card-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#upload-locked-notice .dropzone-icon'), mode: 'box', color: '#FB923C' },
+        { el: q('#upload-locked-notice .dropzone-title'), mode: 'type', color: '#FB923C' },
+        { el: q('#upload-locked-notice .dropzone-sub'), mode: 'type', color: '#38BDF8' },
+        { el: q('#locked-select-btn'), mode: 'type', color: '#818CF8' },
+        { el: q('#dropzone .dropzone-icon'), mode: 'box', color: '#38BDF8' },
+        { el: q('#dropzone-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#dropzone .dropzone-sub'), mode: 'type', color: '#38BDF8' },
+        { el: q('#dropzone .browse-label'), mode: 'type', color: '#34D399' },
+
+        // Step 04 Confirmation Card
+        { el: q('#step4-card'), mode: 'frame', color: '#38BDF8' },
+        { el: q('#step4-card .card-kicker'), mode: 'type', color: '#F472B6' },
+        { el: q('#step4-card .card-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#confirm-label'), mode: 'type', color: '#2DD4BF' },
+        { el: q('#step4-card .disclaimer-row'), mode: 'type', color: '#38BDF8' },
+        { el: q('#unlock-btn'), mode: 'type', color: '#60A5FA' },
+
+        // Step 05 Unlock Card
+        { el: q('#step5-card'), mode: 'frame', color: '#38BDF8' },
+        { el: q('#step5-card .card-kicker'), mode: 'type', color: '#FBBF24' },
+        { el: q('#state-locked .status-badge-icon'), mode: 'box', color: '#FBBF24' },
+        { el: q('#state-locked .unlock-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#state-locked .card-text'), mode: 'type', color: '#38BDF8' },
+        { el: qa('#state-locked .checklist-row')[0], mode: 'type', color: '#2DD4BF' },
+        { el: qa('#state-locked .checklist-row')[1], mode: 'type', color: '#60A5FA' },
+        { el: qa('#state-locked .checklist-row')[2], mode: 'type', color: '#4ADE80' },
+        { el: q('#state-unlocked .status-badge-icon'), mode: 'box', color: '#34D399' },
+        { el: q('#state-unlocked .unlock-title'), mode: 'type', color: '#34D399' },
+        { el: q('#state-unlocked .card-text'), mode: 'type', color: '#38BDF8' },
+        { el: q('#unlocked-bot-cta'), mode: 'type', color: '#FF1744' },
+
+        // Section 02: Live Portal Metrics / Analytics
+        { el: q('#analytics .section-kicker'), mode: 'type', color: '#A78BFA' },
+        { el: q('#analytics .section-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#analytics-source-note'), mode: 'type', color: '#38BDF8' },
+
+        { el: qa('.analytics-grid .metric-card')[0], mode: 'frame', color: '#38BDF8' },
+        { el: qa('.analytics-grid .metric-card .metric-top')[0], mode: 'type', color: '#60A5FA' },
+        { el: qa('.analytics-grid .metric-card .metric-value')[0], mode: 'type', color: '#38BDF8' },
+        { el: qa('.analytics-grid .metric-card .metric-label')[0], mode: 'type', color: '#38BDF8' },
+        { el: qa('.analytics-grid .metric-card .metric-sub')[0], mode: 'type', color: '#38BDF8' },
+
+        { el: qa('.analytics-grid .metric-card')[1], mode: 'frame', color: '#E879F9' },
+        { el: qa('.analytics-grid .metric-card .metric-top')[1], mode: 'type', color: '#E879F9' },
+        { el: qa('.analytics-grid .metric-card .metric-value')[1], mode: 'type', color: '#E879F9' },
+        { el: qa('.analytics-grid .metric-card .metric-label')[1], mode: 'type', color: '#F472B6' },
+        { el: qa('.analytics-grid .metric-card .metric-sub')[1], mode: 'type', color: '#F472B6' },
+
+        { el: qa('.analytics-grid .metric-card')[2], mode: 'frame', color: '#FB7185' },
+        { el: qa('.analytics-grid .metric-card .metric-top')[2], mode: 'type', color: '#FB7185' },
+        { el: qa('.analytics-grid .metric-card .metric-value')[2], mode: 'type', color: '#FB7185' },
+        { el: qa('.analytics-grid .metric-card .metric-label')[2], mode: 'type', color: '#FB923C' },
+        { el: qa('.analytics-grid .metric-card .metric-sub')[2], mode: 'type', color: '#FB923C' },
+
+        { el: qa('.analytics-grid .metric-card')[3], mode: 'frame', color: '#2DD4BF' },
+        { el: qa('.analytics-grid .metric-card .metric-top')[3], mode: 'type', color: '#2DD4BF' },
+        { el: qa('.analytics-grid .metric-card .metric-value')[3], mode: 'type', color: '#2DD4BF' },
+        { el: qa('.analytics-grid .metric-card .metric-label')[3], mode: 'type', color: '#4ADE80' },
+        { el: qa('.analytics-grid .metric-card .metric-sub')[3], mode: 'type', color: '#4ADE80' },
+
+        // Section 03: Explore the APEX Experience & Manifesto
+        { el: q('#experience .section-kicker'), mode: 'type', color: '#FB923C' },
+        { el: q('#experience .section-title'), mode: 'type', color: '#38BDF8' },
+        { el: q('#experience .section-subtitle'), mode: 'type', color: '#38BDF8' },
+
+        { el: qa('.experience-grid .experience-card')[0], mode: 'frame', color: '#38BDF8' },
+        { el: qa('.experience-grid .exp-icon')[0], mode: 'box', color: '#FF1744' },
+        { el: qa('.experience-grid .exp-title')[0], mode: 'type', color: '#FACC15' },
+        { el: qa('.experience-grid .exp-desc')[0], mode: 'type', color: '#38BDF8' },
+
+        { el: qa('.experience-grid .experience-card')[1], mode: 'frame', color: '#22D3EE' },
+        { el: qa('.experience-grid .exp-icon')[1], mode: 'box', color: '#38BDF8' },
+        { el: qa('.experience-grid .exp-title')[1], mode: 'type', color: '#22D3EE' },
+        { el: qa('.experience-grid .exp-desc')[1], mode: 'type', color: '#34D399' },
+
+        { el: qa('.experience-grid .experience-card')[2], mode: 'frame', color: '#F472B6' },
+        { el: qa('.experience-grid .exp-icon')[2], mode: 'box', color: '#F472B6' },
+        { el: qa('.experience-grid .exp-title')[2], mode: 'type', color: '#F472B6' },
+        { el: qa('.experience-grid .exp-desc')[2], mode: 'type', color: '#E879F9' },
+
+        { el: qa('.experience-grid .experience-card')[3], mode: 'frame', color: '#A3E635' },
+        { el: qa('.experience-grid .exp-icon')[3], mode: 'box', color: '#A3E635' },
+        { el: qa('.experience-grid .exp-title')[3], mode: 'type', color: '#A3E635' },
+        { el: qa('.experience-grid .exp-desc')[3], mode: 'type', color: '#2DD4BF' },
+
+        { el: q('.manifesto-card'), mode: 'frame', color: '#38BDF8' },
+        { el: q('.manifesto-kicker'), mode: 'type', color: '#FBBF24' },
+        { el: q('.manifesto-copy'), mode: 'type', color: '#38BDF8' },
+        { el: q('.manifesto-headline'), mode: 'type', color: '#FF1744' },
+
+        // Footer
+        { el: q('.footer-brand'), mode: 'type', color: '#FACC15' },
+        { el: q('.footer-desc'), mode: 'type', color: '#38BDF8' },
+        { el: qa('.footer-heading')[0], mode: 'type', color: '#4ADE80' },
+        { el: q('#footer-ig-link'), mode: 'type', color: '#F472B6' },
+        { el: q('#footer-tg-locked'), mode: 'type', color: '#60A5FA' },
+        { el: q('#footer-tg-unlocked'), mode: 'type', color: '#34D399' },
+        { el: qa('.footer-heading')[1], mode: 'type', color: '#A78BFA' },
+        { el: q('#open-privacy-btn'), mode: 'type', color: '#2DD4BF' },
+        { el: q('.footer-bottom'), mode: 'type', color: '#34D399' },
+      ];
+
+      const seen = new Set();
+      const filtered = [];
+      for (let i = 0; i < rawList.length; i += 1) {
+        const item = rawList[i];
+        if (!item.el || seen.has(item.el)) continue;
+        seen.add(item.el);
+        filtered.push(item);
+      }
+      return filtered;
+    }
+
+    function stopAndCompleteAll() {
+      isRunning = false;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      scheduledTimers.forEach((tid) => window.clearTimeout(tid));
+      scheduledTimers = [];
+
+      activeTypers.forEach((tp) => tp.restore());
+      activeTypers = [];
+
+      activeSelections.forEach((sel) => {
+        if (sel.box && sel.box.parentNode) {
+          sel.box.remove();
+        }
+      });
+      activeSelections = [];
+      if (boxesStage) boxesStage.innerHTML = '';
+
+      trackedNodes.forEach((node) => {
+        node.classList.remove('is-unbuilt', 'is-box-dragging', 'is-building', 'is-built');
+        node.removeAttribute('data-collab-node');
+        node.style.minHeight = '';
+      });
+      trackedNodes = [];
+      document.body.classList.remove('is-collab-building');
+      document.documentElement.classList.remove('is-collab-scrolling');
+
+      document.querySelectorAll('.reveal').forEach((el) => {
+        el.classList.add('is-visible');
+      });
+
+      agents.forEach((ag) => {
+        ag.boundEl = null;
+        ag.boundBox = null;
+        ag.role = 'idle';
+        ag.el.classList.add('is-hidden');
+        ag.el.classList.remove('is-clicking');
       });
     }
+
+    function startCollaborativeBuild() {
+      if (!verifyIntegrityOrCrash()) return;
+      stopAndCompleteAll();
+
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+
+      // Ensure all .reveal cards are at final translateY(0) before measuring coordinates
+      document.querySelectorAll('.reveal').forEach((el) => {
+        el.classList.add('is-visible');
+      });
+
+      isRunning = true;
+      lastFrameTime = performance.now();
+      document.documentElement.classList.add('is-collab-scrolling');
+      window.scrollTo(0, 0);
+      cameraScrollY = 0;
+      targetScrollY = 0;
+
+      if (builderLayer) builderLayer.classList.remove('is-inactive');
+
+      const candidates = collectWebsiteBuildCandidates();
+      const pageOffsetY = window.pageYOffset || document.documentElement.scrollTop || 0;
+      const pageOffsetX = window.pageXOffset || document.documentElement.scrollLeft || 0;
+      const vh = window.innerHeight || 800;
+      maxPageScrollY = Math.max(
+        0,
+        (document.documentElement.scrollHeight || document.body.scrollHeight || 0) - vh
+      );
+
+      // Single batch read pass: measure only visible elements on the current layout
+      const measuredSteps = [];
+      for (let i = 0; i < candidates.length; i += 1) {
+        const item = candidates[i];
+        const rect = item.el.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) continue;
+        const pageX = rect.left + pageOffsetX;
+        const pageY = rect.top + pageOffsetY;
+        measuredSteps.push({
+          el: item.el,
+          mode: item.mode,
+          color: item.color,
+          origW: rect.width,
+          origH: rect.height,
+          pageX,
+          pageY,
+          // Place card frames 2px above their top edge so they open right before their first inner line
+          sortY: item.mode === 'frame' ? pageY - 2 : pageY,
+        });
+      }
+
+      // Sort strictly top-to-bottom by visual Y coordinate (line by line), and left-to-right on the same line
+      measuredSteps.sort((a, b) => {
+        if (Math.abs(a.sortY - b.sortY) > 14) {
+          return a.sortY - b.sortY;
+        }
+        if (a.mode === 'frame' && b.mode !== 'frame') return -1;
+        if (b.mode === 'frame' && a.mode !== 'frame') return 1;
+        return a.pageX - b.pageX;
+      });
+
+      // Build sequential line-by-line schedule so each line finishes dragging + typing before the next line starts
+      let timelineCursor = 280;
+      const plan = measuredSteps.map((step, idx) => {
+        const nextStep = idx + 1 < measuredSteps.length ? measuredSteps[idx + 1] : null;
+        const dragAgent = (idx * 2) % CURSOR_COLORS.length;
+        const typeAgent = (idx * 2 + 1) % CURSOR_COLORS.length;
+
+        let dragDur = 175;
+        let typeDur = 250;
+
+        if (step.mode === 'frame') {
+          dragDur = 165;
+          typeDur = 210;
+        } else if (step.mode === 'type') {
+          const textLen = String(step.el.textContent || '').trim().length;
+          dragDur = 175;
+          typeDur = Math.min(460, Math.max(230, Math.round(textLen * 5.6)));
+        } else {
+          dragDur = 175;
+          typeDur = 220;
+        }
+
+        const startTime = timelineCursor;
+
+        if (step.mode === 'frame') {
+          // Next item is the first line inside this card -> start right after card frame drags open
+          timelineCursor += dragDur - 15;
+        } else if (nextStep && Math.abs(nextStep.sortY - step.sortY) <= 14) {
+          // Next item is on the same horizontal row -> sequential left-to-right across the row
+          timelineCursor += Math.round(dragDur + typeDur * 0.62);
+        } else {
+          // Next item is a new line below -> wait until this line finishes dragging & typing
+          timelineCursor += dragDur + typeDur - 15;
+        }
+
+        return {
+          time: startTime,
+          el: step.el,
+          mode: step.mode,
+          color: step.color,
+          dragAgent,
+          typeAgent,
+          dragDur,
+          dur: typeDur,
+          origW: step.origW,
+          origH: step.origH,
+          pageX: step.pageX,
+          pageY: step.pageY,
+        };
+      });
+
+      // Single write pass: store pre-measured dimensions & hide all tracked nodes
+      trackedNodes = plan.map((step) => step.el);
+      plan.forEach((step) => {
+        const node = step.el;
+        node.__collabOrigW = step.origW;
+        node.__collabOrigH = step.origH;
+        node.__collabPageX = step.pageX;
+        node.__collabPageY = step.pageY;
+        node.setAttribute('data-collab-node', '1');
+        node.classList.remove('is-box-dragging', 'is-building', 'is-built');
+        node.classList.add('is-unbuilt');
+      });
+
+      document.body.classList.add('is-collab-building');
+
+      // Swarm all 30 clean cursor arrows onto the dark canvas
+      const vw = window.innerWidth || 1200;
+      agents.forEach((ag, idx) => {
+        ag.el.classList.remove('is-hidden');
+        const col = idx % 6;
+        const row = Math.floor(idx / 6);
+        const targetX = vw * (0.1 + col * 0.15) + ((idx * 17) % 42);
+        const targetY = vh * (0.12 + row * 0.17) + ((idx * 23) % 34);
+        sendAgentToPoint(idx, targetX, targetY);
+      });
+
+      // Execute two-phase line-by-line construction on every element:
+      // Phase 1 (0..dragDur): Drag out a blank selection box with dragAgent holding the corner handle.
+      // Phase 2 (dragDur..dragDur+dur): Reveal inside box & type letters character-by-character with typeAgent.
+      plan.forEach((step) => {
+        const tid = window.setTimeout(() => {
+          if (!isRunning) return;
+          const el = step.el;
+          if (!el) return;
+
+          const dragDur = step.dragDur;
+          const typeDur = step.dur;
+          const isFrame = step.mode === 'frame';
+
+          // Only content lines advance the strictly-downward camera scroll
+          if (!isFrame) {
+            ensureElementInViewport(el);
+          }
+
+          // Phase 1: Keep element invisible (.is-box-dragging) while dragging out the blank box
+          el.classList.remove('is-unbuilt');
+          el.classList.add('is-box-dragging');
+
+          const sel = createBlankDragSelectionBox(el, {
+            isFrame,
+            color: step.color || '#38BDF8',
+            dragDuration: dragDur,
+            duration: dragDur + typeDur + 110,
+          });
+
+          // Cursor 1 (dragAgent) drags the bottom-right corner handle of the blank box & holds size
+          assignAgentToBoxRole(step.dragAgent, sel, 'drag-corner');
+
+          // Cursor 2 (typeAgent) positions at top-left/typing start of the box
+          assignAgentToBoxRole(
+            step.typeAgent,
+            sel,
+            step.mode === 'type' ? 'type-head' : 'anchor-nw'
+          );
+
+          // Phase 2: Once the blank box is dragged open, start character-by-character typing inside it!
+          const revealAndTypeTid = window.setTimeout(() => {
+            if (!isRunning) return;
+
+            if (step.mode === 'type') {
+              // Empty text nodes to 0 chars FIRST (with min-height locked), then reveal so it types smoothly inside the box
+              startElementTypewriter(
+                el,
+                sel,
+                step.typeAgent,
+                typeDur,
+                step.color || '#38BDF8'
+              );
+            }
+
+            el.classList.remove('is-box-dragging');
+            el.classList.add('is-building');
+
+            const typeAg = agents[step.typeAgent % agents.length];
+            triggerCursorClick(typeAg);
+          }, dragDur);
+          scheduledTimers.push(revealAndTypeTid);
+
+          // Phase 3: Element finished typing/building -> mark built & release cursors
+          const doneTid = window.setTimeout(() => {
+            if (!isRunning) return;
+            el.classList.remove('is-box-dragging', 'is-building');
+            el.classList.add('is-built');
+          }, dragDur + typeDur);
+          scheduledTimers.push(doneTid);
+        }, step.time);
+
+        scheduledTimers.push(tid);
+      });
+
+      // Final completion right after the last footer line finishes typing
+      const finishTid = window.setTimeout(() => {
+        if (!isRunning) return;
+        stopAndCompleteAll();
+      }, timelineCursor + 650);
+      scheduledTimers.push(finishTid);
+
+      rafId = requestAnimationFrame(tickFrame);
+    }
+
+    // Run automatically on every page entry/reload
+    startCollaborativeBuild();
   }
 
   // --------------------------------------------------------------------------
-  // 2. GPU-FRIENDLY BACKGROUND PARTICLES
+  // 2. GPU-FRIENDLY BACKGROUND PARTICLES (RED, BLUE & PURPLE)
   // --------------------------------------------------------------------------
   function initParticles() {
     if (prefersReducedMotion) return;
@@ -228,7 +1089,7 @@
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const palette = ['#FF1744', '#0066FF', '#8B35FF', '#D90024'];
+    const palette = ['#FF1744', '#D90024', '#0066FF', '#8B35FF'];
     let width = 0;
     let height = 0;
     let particles = [];
@@ -2194,15 +3055,15 @@
     });
   }
 
-  // Boot all modules once DOM is ready
+  // Boot all modules once DOM is ready (run collaborative build LAST after UI & analytics populate initial DOM)
   document.addEventListener('DOMContentLoaded', () => {
     initAntiTamperWatchdog();
-    initLoadingScreen();
     initBackgroundVideo();
     initParticles();
     initShowcase();
     initVerification();
     initNavigationAndModals();
     void initAnalytics();
+    initLoadingScreen();
   });
 })();

@@ -13,6 +13,8 @@
 
   --dark-red: #d90024;
   --neon-red: #ff1744;
+  --apex-gold: #ffb800;
+  --apex-gold-soft: #ffd166;
   --electric-blue: #0066ff;
   --blue-soft: #60a5fa;
   --neon-purple: #8b35ff;
@@ -183,9 +185,9 @@ section[id] {
   border-radius: inherit;
   background: linear-gradient(
     135deg,
-    rgba(255, 23, 68, 0.52),
-    rgba(0, 102, 255, 0.38),
-    rgba(139, 53, 255, 0.42)
+    rgba(255, 23, 68, 0.58),
+    rgba(139, 53, 255, 0.42),
+    rgba(0, 102, 255, 0.52)
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -204,7 +206,7 @@ section[id] {
 }
 
 .gradient-text {
-  background: linear-gradient(105deg, #ffffff 0%, #ff4d6d 32%, #0066ff 68%, #8b35ff 100%);
+  background: linear-gradient(105deg, #ffffff 0%, #ffd6de 24%, #ff1744 52%, #8b35ff 78%, #60a5fa 100%);
   background-size: 220% 220%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -3005,6 +3007,212 @@ main {
   }
 }
 
+/* ============================================================================
+   30-CURSOR COLLABORATIVE LIVE WEBSITE BUILDER OVERLAY LAYER
+   First drags out a blank selection box with one cursor while a second cursor
+   types the text character-by-character inside the box.
+   ============================================================================ */
+
+/* Disable native CSS smooth scroll while 60fps programmatic camera scroll is running */
+html:has(body.is-collab-building),
+html.is-collab-scrolling {
+  scroll-behavior: auto !important;
+}
+
+body.is-collab-building .reveal {
+  transform: none !important;
+}
+
+/* Progressive Element Construction State (Active only while simulation runs) */
+body.is-collab-building [data-collab-node].is-unbuilt,
+body.is-collab-building [data-collab-node].is-box-dragging {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.is-collab-building [data-collab-node].is-building {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.is-collab-building [data-collab-node].is-built {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none;
+  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Fixed Non-Interactive Canvas Overlay for Selection Boxes & 30 Cursors */
+.collab-builder-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.collab-builder-layer.is-inactive {
+  display: none !important;
+}
+
+.collab-boxes-stage,
+.collab-cursors-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Collaborative Canvas Selection Bounding Boxes (GPU transform positioned) */
+.collab-select-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border: 1.5px solid var(--box-color, #38bdf8);
+  background: var(--box-fill, rgba(56, 189, 248, 0.09));
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.12), 0 0 16px -4px rgba(56, 189, 248, 0.32);
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width, height, opacity;
+}
+
+.collab-select-box.is-active {
+  opacity: 1;
+}
+
+.collab-select-box.is-fading {
+  opacity: 0;
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Large Container Wireframe Frame (Outer section/card bounds) */
+.collab-select-box--frame {
+  border-width: 1.2px;
+  border-color: rgba(56, 189, 248, 0.62);
+  background: rgba(56, 189, 248, 0.025);
+  box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.04);
+}
+
+/* 4 Corner Resize Handles (Small white/cyan squares at corners) */
+.collab-handle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  border: 1.5px solid var(--box-color, #38bdf8);
+  border-radius: 1.5px;
+  pointer-events: none;
+}
+
+.collab-handle--nw {
+  top: -3.5px;
+  left: -3.5px;
+}
+
+.collab-handle--ne {
+  top: -3.5px;
+  right: -3.5px;
+}
+
+.collab-handle--sw {
+  bottom: -3.5px;
+  left: -3.5px;
+}
+
+.collab-handle--se {
+  bottom: -3.5px;
+  right: -3.5px;
+}
+
+/* Live Blinking Caret Inside Element Being Typed */
+.collab-typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 1.5px;
+  vertical-align: text-bottom;
+  background: var(--caret-color, #38bdf8);
+  box-shadow: 0 0 8px var(--caret-color, #38bdf8);
+  animation: collabCaretBlink 0.55s ease-in-out infinite;
+}
+
+@keyframes collabCaretBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.18;
+  }
+}
+
+/* 30 Independent Clean Collaborator Cursor Arrows (No text labels on arrows) */
+.collab-agent-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 125;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collab-agent-cursor.is-hidden {
+  opacity: 0 !important;
+}
+
+.collab-agent-svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+  transform-origin: 2px 2px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collab-agent-cursor.is-clicking .collab-agent-svg {
+  transform: scale(0.82);
+}
+
+.collab-agent-ripple {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid var(--agent-color, #38bdf8);
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+}
+
+.collab-agent-cursor.is-clicking .collab-agent-ripple {
+  animation: collabCursorPulse 0.4s ease-out;
+}
+
+@keyframes collabCursorPulse {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
 /* ---------- Reduced Motion Accessibility ---------- */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -3023,3 +3231,4 @@ main {
     transition: none !important;
   }
 }
+
