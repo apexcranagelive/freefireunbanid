@@ -279,6 +279,8 @@
     let cameraScrollY = 0;
     let targetScrollY = 0;
     let maxPageScrollY = 0;
+    let lastActiveLeaderX = vwInit * 0.35;
+    let lastActiveLeaderY = vhInit * 0.28;
 
     function triggerCursorClick(ag) {
       if (!ag || !ag.el) return;
@@ -580,61 +582,102 @@
         }
       }
 
-      // 4. Update all 30 collaborator cursors with frame-rate-independent spring-damped physics
+      // 4. Update all 30 collaborator cursors:
+      //    - Working arrows drag the blank box corner & type letters inside.
+      //    - All non-working arrows actively chase/follow behind the working arrows in smooth trailing chains!
       const vw = window.innerWidth || 1200;
       const vh = window.innerHeight || 800;
-      const cursorLerp = 1 - Math.exp(-dt * 14.5);
+      const workLerp = 1 - Math.exp(-dt * 15.5);
+
+      const workingAgents = [];
+      const idleAgents = [];
 
       for (let i = 0; i < agents.length; i += 1) {
         const ag = agents[i];
-
         if (ag.boundBox && !ag.boundBox.fading) {
-          const b = ag.boundBox;
-          if (ag.role === 'drag-corner') {
-            // Cursor 1: drags the bottom-right corner handle out from top-left and holds the box size steady
-            ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft + b.curWidth));
-            ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop + b.curHeight));
-          } else if (ag.role === 'type-head') {
-            // Cursor 2: waits near top-left while blank box opens, then sweeps smoothly across lines as text types
-            const prog = b.typeProgress || 0;
-            const lines = b.estLines || 1;
-            const lineFloat = prog * lines;
-            const currentLine = Math.min(lines - 1, Math.floor(lineFloat));
-            const lineProg = lines === 1 ? prog : lineFloat - currentLine;
-            const lineYRatio = (currentLine + 0.58) / lines;
-
-            ag.targetX = Math.max(
-              10,
-              Math.min(vw - 22, b.curLeft + 10 + (b.curWidth - 20) * (0.04 + 0.9 * lineProg))
-            );
-            ag.targetY = Math.max(
-              10,
-              Math.min(vh - 22, b.curTop + Math.max(14, b.curHeight * lineYRatio))
-            );
-          } else if (ag.role === 'anchor-nw') {
-            ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft));
-            ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop));
-          }
+          workingAgents.push(ag);
         } else {
-          // Gentle, organic figure-8 floating orbit when cursor is waiting between assignments
-          const orbitX = Math.sin(now * 0.0022 + ag.seed) * 18;
-          const orbitY = Math.cos(now * 0.0018 + ag.seed * 1.3) * 14;
-          ag.targetX = Math.max(14, Math.min(vw - 24, ag.homeX + orbitX));
-          ag.targetY = Math.max(14, Math.min(vh - 24, ag.homeY + orbitY));
+          idleAgents.push(ag);
+        }
+      }
+
+      // First: update working arrows (box corner dragger & active text typer)
+      for (let i = 0; i < workingAgents.length; i += 1) {
+        const ag = workingAgents[i];
+        const b = ag.boundBox;
+
+        if (ag.role === 'drag-corner') {
+          // Cursor 1: drags the bottom-right corner handle out from top-left and holds the box size steady
+          ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft + b.curWidth));
+          ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop + b.curHeight));
+        } else if (ag.role === 'type-head') {
+          // Cursor 2: waits near top-left while blank box opens, then sweeps smoothly across lines as text types
+          const prog = b.typeProgress || 0;
+          const lines = b.estLines || 1;
+          const lineFloat = prog * lines;
+          const currentLine = Math.min(lines - 1, Math.floor(lineFloat));
+          const lineProg = lines === 1 ? prog : lineFloat - currentLine;
+          const lineYRatio = (currentLine + 0.58) / lines;
+
+          ag.targetX = Math.max(
+            10,
+            Math.min(vw - 22, b.curLeft + 10 + (b.curWidth - 20) * (0.04 + 0.9 * lineProg))
+          );
+          ag.targetY = Math.max(
+            10,
+            Math.min(vh - 22, b.curTop + Math.max(14, b.curHeight * lineYRatio))
+          );
+        } else {
+          ag.targetX = Math.max(10, Math.min(vw - 22, b.curLeft));
+          ag.targetY = Math.max(10, Math.min(vh - 22, b.curTop));
         }
 
         const dx = ag.targetX - ag.x;
         const dy = ag.targetY - ag.y;
-        const dist = Math.hypot(dx, dy);
+        ag.x += dx * workLerp;
+        ag.y += dy * workLerp;
 
-        // Add subtle perpendicular arc curvature during longer glides so paths feel human & cinematic
-        const arcStrength = dist > 24 ? Math.min(42, dist * 0.14) * ag.curveSign : 0;
-        const invDist = dist > 1 ? 1 / dist : 0;
-        const perpX = -dy * invDist * arcStrength;
-        const perpY = dx * invDist * arcStrength;
+        lastActiveLeaderX = ag.x;
+        lastActiveLeaderY = ag.y;
 
-        ag.x += (dx + perpX * 0.35) * cursorLerp;
-        ag.y += (dy + perpY * 0.35) * cursorLerp;
+        ag.el.style.transform =
+          'translate3d(' + ag.x.toFixed(2) + 'px, ' + ag.y.toFixed(2) + 'px, 0)';
+      }
+
+      // Second: all non-working arrows chase/follow behind the working arrows in trailing streams
+      const streamCount = Math.max(1, workingAgents.length);
+      const streamPrevAgent = workingAgents.slice();
+
+      for (let i = 0; i < idleAgents.length; i += 1) {
+        const ag = idleAgents[i];
+        const streamIdx = i % streamCount;
+        const rankInStream = Math.floor(i / streamCount) + 1;
+        const aheadAgent = streamPrevAgent[streamIdx];
+
+        const leadX = aheadAgent ? aheadAgent.x : lastActiveLeaderX;
+        const leadY = aheadAgent ? aheadAgent.y : lastActiveLeaderY;
+
+        // Fan out slightly behind the leader so following arrows form a visible chasing tail without overlapping on 1 pixel
+        const fanAngle =
+          (streamIdx === 0 ? -0.55 : 0.55) +
+          Math.sin(ag.seed + now * 0.0024) * 0.42 +
+          ((rankInStream % 3) - 1) * 0.28;
+        const stepDist = 14 + Math.min(18, rankInStream * 1.1);
+        const offsetX = Math.cos(fanAngle + Math.PI * 0.75) * stepDist;
+        const offsetY = Math.sin(fanAngle + Math.PI * 0.75) * stepDist;
+
+        ag.targetX = Math.max(12, Math.min(vw - 22, leadX + offsetX));
+        ag.targetY = Math.max(12, Math.min(vh - 22, leadY + offsetY));
+
+        // Follower speed is snappy near the front of the tail and smoothly graduated down the chain
+        const followRate = Math.max(6.2, 13.5 - rankInStream * 0.42);
+        const followLerp = 1 - Math.exp(-dt * followRate);
+
+        ag.x += (ag.targetX - ag.x) * followLerp;
+        ag.y += (ag.targetY - ag.y) * followLerp;
+
+        // Next arrow in this stream follows this arrow (daisy-chain chase!)
+        streamPrevAgent[streamIdx] = ag;
 
         ag.el.style.transform =
           'translate3d(' + ag.x.toFixed(2) + 'px, ' + ag.y.toFixed(2) + 'px, 0)';
@@ -2957,7 +3000,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 7. BACKGROUND VIDEO & CLICK-TO-START SONG
+  // 7. BACKGROUND VIDEO & IMMEDIATE AUTO-START SONG ON WEBSITE OPEN
   // --------------------------------------------------------------------------
   function initBackgroundVideo() {
     const video = document.getElementById('bg-video');
@@ -2965,10 +3008,7 @@
 
     let songStarted = false;
     let fadeRaf = null;
-    const targetVolume = 0.75;
-
-    video.muted = true;
-    video.volume = 0;
+    const targetVolume = 0.8;
 
     const rampVolume = (target, durationMs) => {
       if (fadeRaf !== null) {
@@ -2993,54 +3033,87 @@
       fadeRaf = window.requestAnimationFrame(step);
     };
 
-    const attemptMutedPlay = () => {
-      if (prefersReducedMotion) return;
-      const p = video.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          // Starts on first user click or button tap
-        });
-      }
-    };
-
-    attemptMutedPlay();
-
     const detachInteractionListeners = () => {
-      document.removeEventListener('click', startSongOnInteraction, true);
-      document.removeEventListener('pointerdown', startSongOnInteraction, true);
-      document.removeEventListener('keydown', startSongOnInteraction, true);
+      document.removeEventListener('click', unlockSongNow, true);
+      document.removeEventListener('pointerdown', unlockSongNow, true);
+      document.removeEventListener('pointermove', unlockSongNow, true);
+      document.removeEventListener('touchstart', unlockSongNow, true);
+      document.removeEventListener('touchend', unlockSongNow, true);
+      document.removeEventListener('mousemove', unlockSongNow, true);
+      document.removeEventListener('wheel', unlockSongNow, true);
+      document.removeEventListener('keydown', unlockSongNow, true);
     };
 
-    function startSongOnInteraction(event) {
+    // Try to play with sound immediately when website opens
+    function tryImmediateUnmutedStart() {
       if (songStarted) return;
-      if (event && event.type === 'keydown') {
-        const k = event.key;
-        if (k !== 'Enter' && k !== ' ' && k !== 'Spacebar') return;
-      }
+      video.removeAttribute('muted');
+      video.defaultMuted = false;
+      video.muted = false;
+      video.volume = targetVolume;
 
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            songStarted = true;
+            video.muted = false;
+            video.volume = targetVolume;
+            detachInteractionListeners();
+          })
+          .catch(() => {
+            // Browser blocked unmuted autoplay without gesture -> keep video playing muted and unmute on earliest micro-event
+            video.muted = true;
+            video.volume = 0;
+            const mutedPlay = video.play();
+            if (mutedPlay && typeof mutedPlay.catch === 'function') {
+              mutedPlay.catch(() => {});
+            }
+          });
+      } else {
+        songStarted = true;
+        detachInteractionListeners();
+      }
+    }
+
+    function unlockSongNow() {
+      if (songStarted) return;
+      video.removeAttribute('muted');
+      video.defaultMuted = false;
       video.muted = false;
       const playPromise = video.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
           .then(() => {
             songStarted = true;
-            rampVolume(targetVolume, 350);
+            rampVolume(targetVolume, 220);
             detachInteractionListeners();
           })
           .catch(() => {
-            // Keep listeners active until a qualifying activation click succeeds
             video.muted = true;
           });
       } else {
         songStarted = true;
-        rampVolume(targetVolume, 350);
+        rampVolume(targetVolume, 220);
         detachInteractionListeners();
       }
     }
 
-    document.addEventListener('click', startSongOnInteraction, { capture: true, passive: true });
-    document.addEventListener('pointerdown', startSongOnInteraction, { capture: true, passive: true });
-    document.addEventListener('keydown', startSongOnInteraction, { capture: true, passive: true });
+    // Attempt immediate unmuted song playback right at website boot & when media buffers
+    tryImmediateUnmutedStart();
+    video.addEventListener('loadedmetadata', tryImmediateUnmutedStart, { once: true });
+    video.addEventListener('canplay', tryImmediateUnmutedStart, { once: true });
+    window.addEventListener('load', tryImmediateUnmutedStart, { once: true });
+
+    // Also attach instant unmute hooks on any touch, pointer, mouse, wheel, or key activity
+    document.addEventListener('click', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('pointerdown', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('pointermove', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('touchstart', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('touchend', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('mousemove', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('wheel', unlockSongNow, { capture: true, passive: true });
+    document.addEventListener('keydown', unlockSongNow, { capture: true, passive: true });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -3050,7 +3123,7 @@
         const p = video.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } else {
-        attemptMutedPlay();
+        tryImmediateUnmutedStart();
       }
     });
   }
